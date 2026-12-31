@@ -3,11 +3,6 @@ name: Build Android APK
 on:
   push:
     branches: [ main ]
-    paths:
-      - 'index.html'
-      - 'styles.css'
-      - 'app.js'
-      - '.github/workflows/build-apk.yml'
   workflow_dispatch:
 
 permissions:
