@@ -484,7 +484,8 @@
                 </div>
                 <div>
                   <h3 style="margin:0 0 4px;font-size:1.02rem">${escapeHtml(g.title)}</h3>
-                  <span style="font-size:0.8rem;color:var(--text-muted)">${escapeHtml(g.category)} · Due ${escapeHtml(g.due)}</span>
+                  ${g.description ? `<p style="margin:0 0 6px;font-size:0.84rem;color:var(--text-muted);line-height:1.45">${escapeHtml(g.description)}</p>` : ''}
+                  <span style="font-size:0.8rem;color:var(--text-muted)">${escapeHtml(g.category)} · Deadline ${escapeHtml(g.due)}</span>
                 </div>
                 <div>
                   <div style="display:flex;justify-content:space-between;font-size:0.8rem;margin-bottom:6px">
@@ -785,9 +786,10 @@
   const goalProgressValue = document.getElementById('goalProgressValue');
 
   function openGoalModal(goal = null) {
-    document.getElementById('goalModalTitle').textContent = goal ? 'Edit Goal' : 'Create New Goal';
+    document.getElementById('goalModalTitle').textContent = goal ? 'Edit Initiative' : 'Create New Initiative';
     document.getElementById('goalId').value = goal?.id || '';
     document.getElementById('goalTitle').value = goal?.title || '';
+    document.getElementById('goalDescription').value = goal?.description || '';
     document.getElementById('goalCategory').value = goal?.category || 'Product';
     document.getElementById('goalPriority').value = goal?.priority || 'Medium';
     document.getElementById('goalDue').value = goal?.due || '2027-01-31';
@@ -811,6 +813,7 @@
     const id = document.getElementById('goalId').value;
     const payload = {
       title: document.getElementById('goalTitle').value.trim(),
+      description: document.getElementById('goalDescription').value.trim(),
       category: document.getElementById('goalCategory').value,
       priority: document.getElementById('goalPriority').value,
       due: document.getElementById('goalDue').value,
@@ -821,12 +824,12 @@
     if (id) {
       const idx = state.goals.findIndex((g) => g.id === id);
       if (idx !== -1) state.goals[idx] = { ...state.goals[idx], ...payload };
-      addActivity(`Updated "${payload.title}" to ${payload.progress}%`);
-      showToast('Goal updated');
+      addActivity(`Updated initiative "${payload.title}" to ${payload.progress}%`);
+      showToast('Initiative updated');
     } else {
       state.goals.unshift({ id: 'g' + Date.now(), ...payload });
-      addActivity(`Created new goal "${payload.title}"`);
-      showToast('Goal created');
+      addActivity(`Created new initiative "${payload.title}"`);
+      showToast('Initiative created');
     }
     saveState();
     closeGoalModal();

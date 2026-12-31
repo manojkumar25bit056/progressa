@@ -1286,17 +1286,20 @@ button {
 .form-group input[type="text"],
 .form-group input[type="email"],
 .form-group input[type="date"],
-.form-group select {
+.form-group select,
+.form-group textarea {
   padding: 9px 12px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: var(--surface);
   outline: none;
   font-size: 0.9rem;
+  resize: vertical;
 }
 
 .form-group input:focus,
-.form-group select:focus {
+.form-group select:focus,
+.form-group textarea:focus {
   border-color: var(--primary);
   box-shadow: 0 0 0 3px var(--primary-soft);
 }
