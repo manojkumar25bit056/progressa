@@ -545,11 +545,18 @@
     `;
   }
 
+  function getTaskStatus(task) {
+    if (task.status) return task.status;
+    return task.done ? 'completed' : 'not-started';
+  }
+
   function renderTasks() {
     const q = state.search.trim().toLowerCase();
     const filtered = state.tasks.filter((t) => {
-      const okStatus = state.taskFilter === 'all' || (state.taskFilter === 'done' ? t.done : !t.done);
-      const okSearch = !q || t.title.toLowerCase().includes(q);
+      const status = getTaskStatus(t);
+      const okStatus = state.taskFilter === 'all'
+        || (state.taskFilter === 'done' ? status === 'completed' : status !== 'completed');
+      const okSearch = !q || t.title.toLowerCase().includes(q) || (t.description || '').toLowerCase().includes(q);
       return okStatus && okSearch;
     });
 
@@ -557,19 +564,31 @@
       <div class="page-header">
         <div>
           <h1>Tasks</h1>
-          <p>Break big goals into focused daily action items.</p>
+          <p>Create and manage tasks with descriptions, deadlines, priorities, and status.</p>
         </div>
       </div>
 
       <div class="card">
-        <form id="taskAddForm" class="task-add-bar">
-          <input type="text" id="newTaskInput" placeholder="Add a new task..." required />
-          <select id="newTaskPriority" aria-label="Task priority">
-            <option value="High">High</option>
-            <option value="Medium" selected>Medium</option>
-            <option value="Low">Low</option>
-          </select>
-          <button type="submit" class="btn btn-primary">Add Task</button>
+        <form id="taskAddForm" style="display:flex;flex-direction:column;gap:12px">
+          <div class="task-add-bar">
+            <input type="text" id="newTaskInput" placeholder="Task title..." required />
+            <select id="newTaskPriority" aria-label="Task priority">
+              <option value="High">High Priority</option>
+              <option value="Medium" selected>Medium Priority</option>
+              <option value="Low">Low Priority</option>
+            </select>
+            <select id="newTaskStatus" aria-label="Task status">
+              <option value="not-started" selected>Not Started</option>
+              <option value="in-progress">In Progress</option>
+              <option value="on-hold">On Hold</option>
+              <option value="completed">Completed</option>
+            </select>
+            <input type="date" id="newTaskDue" aria-label="Task deadline" style="flex:0 0 auto;min-width:150px" />
+          </div>
+          <div class="task-add-bar">
+            <input type="text" id="newTaskDescription" placeholder="Description (optional)..." aria-label="Task description" />
+            <button type="submit" class="btn btn-primary">Add Task</button>
+          </div>
         </form>
       </div>
 
@@ -585,14 +604,22 @@
       </div>
 
       <div class="task-list">
-        ${filtered.length ? filtered.map((t) => `
-          <div class="task-item ${t.done ? 'done' : ''}">
-            <input type="checkbox" data-toggle-task="${t.id}" ${t.done ? 'checked' : ''} aria-label="Mark task complete" />
-            <span class="task-title">${escapeHtml(t.title)}</span>
-            <span class="badge ${priorityBadge(t.priority)}">${escapeHtml(t.priority)}</span>
-            <button class="btn btn-secondary btn-sm" data-delete-task="${t.id}" aria-label="Delete task">Delete</button>
-          </div>
-        `).join('') : '<div class="empty-state">No tasks in this view.</div>'}
+        ${filtered.length ? filtered.map((t) => {
+          const st = statusLabel(getTaskStatus(t));
+          return `
+            <div class="task-item ${t.done ? 'done' : ''}" style="align-items:flex-start">
+              <input type="checkbox" data-toggle-task="${t.id}" ${t.done ? 'checked' : ''} aria-label="Mark task complete" style="margin-top:3px" />
+              <div style="flex:1;min-width:0">
+                <div class="task-title">${escapeHtml(t.title)}</div>
+                ${t.description ? `<div style="font-size:0.82rem;color:var(--text-muted);margin-top:2px">${escapeHtml(t.description)}</div>` : ''}
+                ${t.due ? `<div style="font-size:0.76rem;color:var(--text-subtle);margin-top:4px">Deadline: ${escapeHtml(t.due)}</div>` : ''}
+              </div>
+              <span class="badge ${st.cls}">${st.text}</span>
+              <span class="badge ${priorityBadge(t.priority)}">${escapeHtml(t.priority)}</span>
+              <button class="btn btn-secondary btn-sm" data-delete-task="${t.id}" aria-label="Delete task">Delete</button>
+            </div>
+          `;
+        }).join('') : '<div class="empty-state">No tasks in this view.</div>'}
       </div>
     `;
   }
@@ -1154,6 +1181,7 @@
       const t = state.tasks.find((item) => item.id === toggleTask.dataset.toggleTask);
       if (t) {
         t.done = !t.done;
+        t.status = t.done ? 'completed' : 'in-progress';
         if (t.done) addActivity(`Completed task "${t.title}"`, 'success');
         saveState();
         render();
@@ -1181,11 +1209,15 @@
       const input = document.getElementById('newTaskInput');
       const title = input.value.trim();
       if (!title) return;
+      const status = document.getElementById('newTaskStatus').value;
       state.tasks.unshift({
         id: 't' + Date.now(),
         title,
+        description: document.getElementById('newTaskDescription').value.trim(),
+        due: document.getElementById('newTaskDue').value,
         priority: document.getElementById('newTaskPriority').value,
-        done: false
+        status,
+        done: status === 'completed'
       });
       addActivity(`Added task "${title}"`);
       saveState();
