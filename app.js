@@ -771,10 +771,79 @@
     `;
   }
 
+  function renderTracking() {
+    const total = state.goals.length;
+    const avgPct = total ? Math.round(state.goals.reduce((s, g) => s + g.progress, 0) / total) : 0;
+    const completed = state.goals.filter((g) => getGoalStatus(g) === 'completed').length;
+    const inProgress = state.goals.filter((g) => getGoalStatus(g) === 'in-progress').length;
+    const onHold = state.goals.filter((g) => getGoalStatus(g) === 'on-hold').length;
+    const notStarted = state.goals.filter((g) => getGoalStatus(g) === 'not-started').length;
+
+    return `
+      <div class="page-header">
+        <div>
+          <h1>Initiative Tracking</h1>
+          <p>Monitor live progress bars and percentage completion across all initiatives.</p>
+        </div>
+        <button class="btn btn-primary" id="goalsPageAddBtn">+ New Initiative</button>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Overall Completion</h2>
+            <p class="card-subtitle">${completed} completed · ${inProgress} in progress · ${onHold} on hold · ${notStarted} not started</p>
+          </div>
+          <strong style="font-size:1.5rem;color:var(--primary-text)">${avgPct}%</strong>
+        </div>
+        <div class="progress-track" style="height:12px">
+          <div class="progress-fill ${progressColor(avgPct)}" style="width:${avgPct}%"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Initiative Progress Breakdown</h2>
+          <span style="font-size:0.84rem;color:var(--text-muted)">${total} initiative${total === 1 ? '' : 's'}</span>
+        </div>
+        <div class="goal-list">
+          ${state.goals.length ? state.goals.map((g) => {
+            const st = statusLabel(getGoalStatus(g));
+            return `
+              <div class="goal-row">
+                <div class="goal-row-top">
+                  <div>
+                    <span class="goal-row-title" style="cursor:pointer" data-view="${g.id}">${escapeHtml(g.title)}</span>
+                    <div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px">${escapeHtml(g.category)} · Deadline ${escapeHtml(g.due)}</div>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <span class="badge ${st.cls}">${st.text}</span>
+                    <strong style="min-width:42px;text-align:right;font-size:0.95rem">${g.progress}%</strong>
+                  </div>
+                </div>
+                <div class="progress-track" style="height:10px">
+                  <div class="progress-fill ${progressColor(g.progress)}" style="width:${g.progress}%"></div>
+                </div>
+                <div class="goal-row-meta">
+                  <span class="badge ${priorityBadge(g.priority)}">${escapeHtml(g.priority)}</span>
+                  <div style="margin-left:auto;display:flex;gap:6px">
+                    <button class="btn btn-secondary btn-sm" data-dec="${g.id}" ${g.progress <= 0 ? 'disabled' : ''}>-10%</button>
+                    <button class="btn btn-primary btn-sm" data-inc="${g.id}" ${g.progress >= 100 ? 'disabled' : ''}>+10%</button>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('') : '<div class="empty-state">No initiatives to track yet. Create your first initiative!</div>'}
+        </div>
+      </div>
+    `;
+  }
+
   function render() {
     syncShell();
     const main = document.getElementById('mainContent');
     if (state.route === 'goals') main.innerHTML = renderGoals();
+    else if (state.route === 'tracking') main.innerHTML = renderTracking();
     else if (state.route === 'tasks') main.innerHTML = renderTasks();
     else if (state.route === 'team') main.innerHTML = renderTeam();
     else if (state.route === 'analytics') main.innerHTML = renderAnalytics();
@@ -934,6 +1003,21 @@
     }
 
     if (e.target.closest('#goalsPageAddBtn')) return openGoalModal();
+
+    const decBtn = e.target.closest('[data-dec]');
+    if (decBtn) {
+      const g = state.goals.find((item) => item.id === decBtn.dataset.dec);
+      if (g && g.progress > 0) {
+        g.progress = Math.max(0, g.progress - 10);
+        if (g.progress === 0) g.status = 'not-started';
+        else if (g.status === 'completed') g.status = 'in-progress';
+        addActivity(`Updated "${g.title}" to ${g.progress}%`);
+        saveState();
+        showToast(`${g.title}: ${g.progress}%`);
+        render();
+      }
+      return;
+    }
 
     const incBtn = e.target.closest('[data-inc]');
     if (incBtn) {
