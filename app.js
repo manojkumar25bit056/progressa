@@ -490,6 +490,90 @@
           </div>
         </div>
       </section>
+
+      <section class="goals-grid" aria-label="Performance, Productivity, and Monthly Achievements">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Initiative Performance</h2>
+              <p class="card-subtitle">Top initiatives by completion</p>
+            </div>
+            <button class="link-btn" data-nav="tracking">Track →</button>
+          </div>
+          <div class="goal-list">
+            ${[...state.goals].sort((a, b) => b.progress - a.progress).slice(0, 4).map((g) => `
+              <div style="display:flex;flex-direction:column;gap:5px">
+                <div style="display:flex;justify-content:space-between;font-size:0.84rem;gap:8px">
+                  <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(g.title)}</span>
+                  <strong>${g.progress}%</strong>
+                </div>
+                <div class="progress-track">
+                  <div class="progress-fill ${progressColor(g.progress)}" style="width:${g.progress}%"></div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Team Productivity</h2>
+              <p class="card-subtitle">Tasks completed per member</p>
+            </div>
+            <button class="link-btn" data-nav="team">Team →</button>
+          </div>
+          <div class="goal-list">
+            ${getTeamMembers().map((m) => {
+              const assigned = state.tasks.filter((t) => t.assignee === m.name);
+              const done = assigned.filter((t) => t.done).length;
+              const pct = assigned.length ? Math.round((done / assigned.length) * 100) : 0;
+              return `
+                <div style="display:flex;align-items:center;gap:10px">
+                  <div class="avatar" style="width:30px;height:30px;font-size:0.72rem;background:${m.color}">${getInitials(m.name)}</div>
+                  <div style="flex:1;min-width:0">
+                    <div style="display:flex;justify-content:space-between;font-size:0.82rem;margin-bottom:4px">
+                      <span>${escapeHtml(m.name)}</span>
+                      <strong>${done}/${assigned.length} (${pct}%)</strong>
+                    </div>
+                    <div class="progress-track">
+                      <div class="progress-fill ${progressColor(pct)}" style="width:${pct}%"></div>
+                    </div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Monthly Achievements</h2>
+              <p class="card-subtitle">Highlights for this month</p>
+            </div>
+            <span class="badge badge-success">On Track</span>
+          </div>
+          <div class="goal-list">
+            <div class="goal-row" style="padding:10px 12px;flex-direction:row;align-items:center;justify-content:space-between">
+              <span style="font-size:0.86rem;color:var(--text-muted)">Initiatives Completed</span>
+              <strong style="font-size:1.05rem">${state.goals.filter((g) => getGoalStatus(g) === 'completed').length}</strong>
+            </div>
+            <div class="goal-row" style="padding:10px 12px;flex-direction:row;align-items:center;justify-content:space-between">
+              <span style="font-size:0.86rem;color:var(--text-muted)">Tasks Finished</span>
+              <strong style="font-size:1.05rem">${completedTasks}</strong>
+            </div>
+            <div class="goal-row" style="padding:10px 12px;flex-direction:row;align-items:center;justify-content:space-between">
+              <span style="font-size:0.86rem;color:var(--text-muted)">Active Streak</span>
+              <strong style="font-size:1.05rem">${state.streak} days</strong>
+            </div>
+            <div class="goal-row" style="padding:10px 12px;flex-direction:row;align-items:center;justify-content:space-between">
+              <span style="font-size:0.86rem;color:var(--text-muted)">Focus Hours Logged</span>
+              <strong style="font-size:1.05rem">${state.focusHours}h</strong>
+            </div>
+          </div>
+        </div>
+      </section>
     `;
   }
 
