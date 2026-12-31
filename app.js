@@ -157,8 +157,11 @@
     });
     const activeGoals = state.goals.filter((g) => g.progress < 100).length;
     const pendingTasks = state.tasks.filter((t) => !t.done).length;
+    const unreadNotifs = state.notifications.filter((n) => n.unread).length;
     document.getElementById('goalsCountBadge').textContent = activeGoals;
     document.getElementById('tasksCountBadge').textContent = pendingTasks;
+    const notifBadge = document.getElementById('notifCountBadge');
+    if (notifBadge) notifBadge.textContent = unreadNotifs;
     document.getElementById('sidebarStreak').textContent = `${state.streak}-day streak`;
     document.getElementById('sidebarUserName').textContent = state.profile.name;
     document.getElementById('sidebarUserRole').textContent = state.profile.role;
@@ -695,12 +698,82 @@
     `;
   }
 
+  function renderTeam() {
+    const members = [
+      { name: state.profile.name, role: state.profile.role || 'Product Lead', status: 'Online', tasks: 5, completed: 4 },
+      { name: 'Priya Nair', role: 'Engineering Manager', status: 'Online', tasks: 7, completed: 5 },
+      { name: 'Marcus Chen', role: 'Senior Designer', status: 'In Focus', tasks: 4, completed: 3 },
+      { name: 'Elena Gomez', role: 'Growth Lead', status: 'Offline', tasks: 6, completed: 6 }
+    ];
+    return `
+      <div class="page-header">
+        <div>
+          <h1>Team</h1>
+          <p>Collaborate with workspace members and track individual workload.</p>
+        </div>
+      </div>
+      <div class="goals-grid">
+        ${members.map((m) => {
+          const pct = Math.round((m.completed / m.tasks) * 100);
+          return `
+            <article class="goal-card">
+              <div style="display:flex;align-items:center;gap:12px">
+                <div class="avatar">${getInitials(m.name)}</div>
+                <div>
+                  <h3 style="margin:0;font-size:1rem">${escapeHtml(m.name)}</h3>
+                  <span style="font-size:0.8rem;color:var(--text-muted)">${escapeHtml(m.role)}</span>
+                </div>
+                <span class="badge ${m.status === 'Online' ? 'badge-success' : m.status === 'In Focus' ? 'badge-primary' : 'badge-neutral'}" style="margin-left:auto">${m.status}</span>
+              </div>
+              <div>
+                <div style="display:flex;justify-content:space-between;font-size:0.8rem;margin-bottom:6px">
+                  <span style="color:var(--text-muted)">Task Completion</span>
+                  <strong>${m.completed}/${m.tasks} (${pct}%)</strong>
+                </div>
+                <div class="progress-track">
+                  <div class="progress-fill ${progressColor(pct)}" style="width:${pct}%"></div>
+                </div>
+              </div>
+            </article>
+          `;
+        }).join('')}
+      </div>
+    `;
+  }
+
+  function renderNotifications() {
+    return `
+      <div class="page-header">
+        <div>
+          <h1>Notifications</h1>
+          <p>Stay up to date with milestones, streaks, and team activity.</p>
+        </div>
+        <button class="btn btn-secondary" id="pageMarkAllReadBtn">Mark All Read</button>
+      </div>
+      <div class="card">
+        <div class="goal-list">
+          ${state.notifications.length ? state.notifications.map((n) => `
+            <div class="goal-row" style="${n.unread ? 'background:var(--primary-soft);border-color:rgba(79,70,229,0.2)' : ''}">
+              <div class="goal-row-top">
+                <span class="goal-row-title">${escapeHtml(n.text)}</span>
+                <span class="badge ${n.unread ? 'badge-primary' : 'badge-neutral'}">${n.unread ? 'Unread' : 'Read'}</span>
+              </div>
+              <span style="font-size:0.78rem;color:var(--text-muted)">${escapeHtml(n.time)}</span>
+            </div>
+          `).join('') : '<div class="empty-state">No notifications yet.</div>'}
+        </div>
+      </div>
+    `;
+  }
+
   function render() {
     syncShell();
     const main = document.getElementById('mainContent');
     if (state.route === 'goals') main.innerHTML = renderGoals();
     else if (state.route === 'tasks') main.innerHTML = renderTasks();
+    else if (state.route === 'team') main.innerHTML = renderTeam();
     else if (state.route === 'analytics') main.innerHTML = renderAnalytics();
+    else if (state.route === 'notifications') main.innerHTML = renderNotifications();
     else if (state.route === 'settings') main.innerHTML = renderSettings();
     else main.innerHTML = renderDashboard();
   }
@@ -923,6 +996,14 @@
 
     if (e.target.closest('#settingsLogoutBtn')) {
       signOut();
+      return;
+    }
+
+    if (e.target.closest('#pageMarkAllReadBtn')) {
+      state.notifications.forEach((n) => { n.unread = false; });
+      saveState();
+      showToast('All notifications marked read');
+      render();
     }
   });
 
