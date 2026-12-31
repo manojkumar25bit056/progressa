@@ -13,6 +13,8 @@
     goalCategoryFilter: 'all',
     goalSort: 'default',
     taskFilter: 'all',
+    calYear: 2027,
+    calMonth: 0,
     search: '',
     profile: {
       name: 'Alex Jordan',
@@ -957,12 +959,93 @@
     `;
   }
 
+  function renderCalendar() {
+    const year = state.calYear ?? 2027;
+    const month = state.calMonth ?? 0;
+    const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    const firstDay = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+    const events = [
+      ...state.goals.filter((g) => g.due).map((g) => ({ date: g.due, title: g.title, type: 'initiative', priority: g.priority, id: g.id })),
+      ...state.tasks.filter((t) => t.due).map((t) => ({ date: t.due, title: t.title, type: 'task', priority: t.priority, done: t.done }))
+    ];
+
+    const cells = [];
+    for (let i = 0; i < firstDay; i++) {
+      cells.push('<div style="min-height:82px;border-radius:var(--radius-sm);background:var(--surface-alt);opacity:0.45"></div>');
+    }
+    for (let d = 1; d <= daysInMonth; d++) {
+      const iso = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const dayEvents = events.filter((ev) => ev.date === iso);
+      cells.push(`
+        <div style="min-height:82px;padding:6px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);display:flex;flex-direction:column;gap:4px">
+          <strong style="font-size:0.78rem;color:var(--text-muted)">${d}</strong>
+          ${dayEvents.slice(0, 3).map((ev) => `
+            <div title="${escapeHtml(ev.title)}" ${ev.type === 'initiative' ? `data-view="${ev.id}"` : ''} style="font-size:0.7rem;padding:2px 5px;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:${ev.type === 'initiative' ? 'pointer' : 'default'};background:${ev.type === 'initiative' ? 'var(--primary-soft)' : 'var(--warning-soft)'};color:${ev.type === 'initiative' ? 'var(--primary-text)' : 'var(--warning-text)'}">
+              ${escapeHtml(ev.title)}
+            </div>
+          `).join('')}
+          ${dayEvents.length > 3 ? `<span style="font-size:0.68rem;color:var(--text-subtle)">+${dayEvents.length - 3} more</span>` : ''}
+        </div>
+      `);
+    }
+
+    const upcoming = [...events].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 8);
+
+    return `
+      <div class="page-header">
+        <div>
+          <h1>Task Calendar</h1>
+          <p>View upcoming initiative deadlines, tasks, and important activities.</p>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <button class="btn btn-secondary btn-sm" id="calPrevBtn">← Prev</button>
+          <strong style="min-width:130px;text-align:center">${monthNames[month]} ${year}</strong>
+          <button class="btn btn-secondary btn-sm" id="calNextBtn">Next →</button>
+        </div>
+      </div>
+
+      <div class="dashboard-grid">
+        <div class="card">
+          <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-bottom:8px;text-align:center;font-size:0.76rem;font-weight:600;color:var(--text-muted)">
+            <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px">
+            ${cells.join('')}
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Upcoming Deadlines</h2>
+              <p class="card-subtitle">Sorted chronologically</p>
+            </div>
+          </div>
+          <div class="goal-list">
+            ${upcoming.length ? upcoming.map((ev) => `
+              <div class="goal-row" style="padding:10px 12px;gap:4px">
+                <div class="goal-row-top">
+                  <span class="goal-row-title" style="font-size:0.86rem;${ev.type === 'initiative' ? 'cursor:pointer' : ''}" ${ev.type === 'initiative' ? `data-view="${ev.id}"` : ''}>${escapeHtml(ev.title)}</span>
+                  <span class="badge ${ev.type === 'initiative' ? 'badge-primary' : 'badge-warning'}">${ev.type === 'initiative' ? 'Initiative' : 'Task'}</span>
+                </div>
+                <span style="font-size:0.76rem;color:var(--text-muted)">${escapeHtml(ev.date)} · ${escapeHtml(ev.priority)}</span>
+              </div>
+            `).join('') : '<div class="empty-state">No upcoming deadlines scheduled.</div>'}
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   function render() {
     syncShell();
     const main = document.getElementById('mainContent');
     if (state.route === 'goals') main.innerHTML = renderGoals();
     else if (state.route === 'tracking') main.innerHTML = renderTracking();
     else if (state.route === 'tasks') main.innerHTML = renderTasks();
+    else if (state.route === 'calendar') main.innerHTML = renderCalendar();
     else if (state.route === 'team') main.innerHTML = renderTeam();
     else if (state.route === 'analytics') main.innerHTML = renderAnalytics();
     else if (state.route === 'notifications') main.innerHTML = renderNotifications();
@@ -1217,6 +1300,18 @@
     if (e.target.closest('#settingsLogoutBtn')) {
       signOut();
       return;
+    }
+
+    if (e.target.closest('#calPrevBtn')) {
+      state.calMonth = (state.calMonth ?? 0) - 1;
+      if (state.calMonth < 0) { state.calMonth = 11; state.calYear = (state.calYear ?? 2027) - 1; }
+      return render();
+    }
+
+    if (e.target.closest('#calNextBtn')) {
+      state.calMonth = (state.calMonth ?? 0) + 1;
+      if (state.calMonth > 11) { state.calMonth = 0; state.calYear = (state.calYear ?? 2027) + 1; }
+      return render();
     }
 
     if (e.target.closest('#pageMarkAllReadBtn')) {
