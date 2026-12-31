@@ -547,10 +547,42 @@
 
   function getTeamMembers() {
     return [
-      { name: state.profile.name, role: state.profile.role || 'Product Lead', status: 'Online' },
-      { name: 'Priya Nair', role: 'Engineering Manager', status: 'Online' },
-      { name: 'Marcus Chen', role: 'Senior Designer', status: 'In Focus' },
-      { name: 'Elena Gomez', role: 'Growth Lead', status: 'Offline' }
+      {
+        name: state.profile.name,
+        role: state.profile.role || 'Product Lead',
+        status: 'Online',
+        email: state.profile.email || 'alex.jordan@progessa.io',
+        phone: '+1 (415) 555-0142',
+        location: 'San Francisco, CA',
+        color: 'linear-gradient(135deg, #4f46e5, #818cf8)'
+      },
+      {
+        name: 'Priya Nair',
+        role: 'Engineering Manager',
+        status: 'Online',
+        email: 'priya.nair@progessa.io',
+        phone: '+1 (415) 555-0188',
+        location: 'Seattle, WA',
+        color: 'linear-gradient(135deg, #0ea5e9, #38bdf8)'
+      },
+      {
+        name: 'Marcus Chen',
+        role: 'Senior Designer',
+        status: 'In Focus',
+        email: 'marcus.chen@progessa.io',
+        phone: '+1 (212) 555-0164',
+        location: 'New York, NY',
+        color: 'linear-gradient(135deg, #8b5cf6, #c084fc)'
+      },
+      {
+        name: 'Elena Gomez',
+        role: 'Growth Lead',
+        status: 'Offline',
+        email: 'elena.gomez@progessa.io',
+        phone: '+1 (512) 555-0193',
+        location: 'Austin, TX',
+        color: 'linear-gradient(135deg, #10b981, #34d399)'
+      }
     ];
   }
 
@@ -779,36 +811,47 @@
   }
 
   function renderTeam() {
-    const members = [
-      { name: state.profile.name, role: state.profile.role || 'Product Lead', status: 'Online', tasks: 5, completed: 4 },
-      { name: 'Priya Nair', role: 'Engineering Manager', status: 'Online', tasks: 7, completed: 5 },
-      { name: 'Marcus Chen', role: 'Senior Designer', status: 'In Focus', tasks: 4, completed: 3 },
-      { name: 'Elena Gomez', role: 'Growth Lead', status: 'Offline', tasks: 6, completed: 6 }
-    ];
+    const members = getTeamMembers();
     return `
       <div class="page-header">
         <div>
           <h1>Team</h1>
-          <p>Collaborate with workspace members and track individual workload.</p>
+          <p>Member profiles, roles, contact details, and live task workload.</p>
         </div>
       </div>
       <div class="goals-grid">
         ${members.map((m) => {
-          const pct = Math.round((m.completed / m.tasks) * 100);
+          const assigned = state.tasks.filter((t) => t.assignee === m.name);
+          const completed = assigned.filter((t) => t.done).length;
+          const pct = assigned.length ? Math.round((completed / assigned.length) * 100) : 0;
           return `
             <article class="goal-card">
-              <div style="display:flex;align-items:center;gap:12px">
-                <div class="avatar">${getInitials(m.name)}</div>
-                <div>
-                  <h3 style="margin:0;font-size:1rem">${escapeHtml(m.name)}</h3>
-                  <span style="font-size:0.8rem;color:var(--text-muted)">${escapeHtml(m.role)}</span>
+              <div style="display:flex;align-items:center;gap:14px">
+                <div class="avatar" style="width:52px;height:52px;font-size:1rem;background:${m.color}">${getInitials(m.name)}</div>
+                <div style="min-width:0">
+                  <h3 style="margin:0;font-size:1.05rem">${escapeHtml(m.name)}</h3>
+                  <span style="font-size:0.82rem;color:var(--text-muted)">${escapeHtml(m.role)}</span>
                 </div>
                 <span class="badge ${m.status === 'Online' ? 'badge-success' : m.status === 'In Focus' ? 'badge-primary' : 'badge-neutral'}" style="margin-left:auto">${m.status}</span>
               </div>
+              <div style="display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:var(--radius-md);background:var(--surface-alt);font-size:0.82rem">
+                <div style="display:flex;justify-content:space-between;gap:8px">
+                  <span style="color:var(--text-muted)">Email</span>
+                  <a href="mailto:${escapeHtml(m.email)}" style="color:var(--primary-text);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(m.email)}</a>
+                </div>
+                <div style="display:flex;justify-content:space-between;gap:8px">
+                  <span style="color:var(--text-muted)">Phone</span>
+                  <span>${escapeHtml(m.phone)}</span>
+                </div>
+                <div style="display:flex;justify-content:space-between;gap:8px">
+                  <span style="color:var(--text-muted)">Location</span>
+                  <span>${escapeHtml(m.location)}</span>
+                </div>
+              </div>
               <div>
                 <div style="display:flex;justify-content:space-between;font-size:0.8rem;margin-bottom:6px">
-                  <span style="color:var(--text-muted)">Task Completion</span>
-                  <strong>${m.completed}/${m.tasks} (${pct}%)</strong>
+                  <span style="color:var(--text-muted)">Assigned Tasks</span>
+                  <strong>${completed}/${assigned.length} (${pct}%)</strong>
                 </div>
                 <div class="progress-track">
                   <div class="progress-fill ${progressColor(pct)}" style="width:${pct}%"></div>
