@@ -662,6 +662,22 @@
     `;
   }
 
+  const ROLE_PERMISSIONS = {
+    Admin: ['create_initiative', 'edit_initiative', 'delete_initiative', 'assign_tasks', 'reset_data'],
+    Manager: ['create_initiative', 'edit_initiative', 'assign_tasks'],
+    'Team Member': []
+  };
+
+  function getUserRole() {
+    const r = state.profile.role;
+    if (ROLE_PERMISSIONS[r]) return r;
+    return 'Admin';
+  }
+
+  function hasPermission(action) {
+    return (ROLE_PERMISSIONS[getUserRole()] || []).includes(action);
+  }
+
   function getTeamMembers() {
     return [
       {
@@ -921,8 +937,12 @@
               <input type="text" id="profName" value="${escapeHtml(state.profile.name)}" required />
             </div>
             <div class="form-group">
-              <label for="profRole">Role</label>
-              <input type="text" id="profRole" value="${escapeHtml(state.profile.role)}" />
+              <label for="profRole">Account Role (Access Level)</label>
+              <select id="profRole">
+                <option value="Admin" ${getUserRole() === 'Admin' ? 'selected' : ''}>Admin — Full Access</option>
+                <option value="Manager" ${getUserRole() === 'Manager' ? 'selected' : ''}>Manager — Create/Edit & Assign</option>
+                <option value="Team Member" ${getUserRole() === 'Team Member' ? 'selected' : ''}>Team Member — View & Update Tasks</option>
+              </select>
             </div>
             <div class="form-group">
               <label for="profEmail">Email</label>
@@ -1444,6 +1464,9 @@
 
     const delBtn = e.target.closest('[data-delete]');
     if (delBtn) {
+      if (!hasPermission('delete_initiative')) {
+        return showToast('Access denied: Only Admins can delete initiatives');
+      }
       const idx = state.goals.findIndex((item) => item.id === delBtn.dataset.delete);
       if (idx !== -1) {
         const [removed] = state.goals.splice(idx, 1);
@@ -1484,6 +1507,9 @@
     }
 
     if (e.target.closest('#resetDataBtn')) {
+      if (!hasPermission('reset_data')) {
+        return showToast('Access denied: Only Admins can reset workspace data');
+      }
       localStorage.removeItem(STORAGE_KEY);
       state = structuredClone(DEFAULT_STATE);
       showToast('Demo data restored');
@@ -1534,6 +1560,10 @@
     }
     const assignSelect = e.target.closest('[data-assign-task]');
     if (assignSelect) {
+      if (!hasPermission('assign_tasks')) {
+        showToast('Access denied: Only Admins or Managers can assign tasks');
+        return render();
+      }
       const t = state.tasks.find((item) => item.id === assignSelect.dataset.assignTask);
       if (t) {
         t.assignee = assignSelect.value;

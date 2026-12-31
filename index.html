@@ -125,8 +125,12 @@
             <input type="email" id="signupEmail" required placeholder="you@company.com" autocomplete="email" />
           </div>
           <div class="form-group">
-            <label for="signupRole">Role <span class="optional-label">(optional)</span></label>
-            <input type="text" id="signupRole" placeholder="e.g. Product Lead" />
+            <label for="signupRole">Account Role</label>
+            <select id="signupRole">
+              <option value="Admin">Admin</option>
+              <option value="Manager" selected>Manager</option>
+              <option value="Team Member">Team Member</option>
+            </select>
           </div>
           <div class="form-group">
             <label for="signupPassword">Password</label>
