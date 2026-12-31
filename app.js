@@ -919,6 +919,53 @@
           }).join('')}
         </div>
       </div>
+
+      <section class="goals-grid" aria-label="Initiative Activity Breakdown">
+        ${[
+          {
+            title: 'Completed Activities',
+            cls: 'badge-success',
+            items: state.goals.filter((g) => getGoalStatus(g) === 'completed'),
+            empty: 'No completed initiatives yet.'
+          },
+          {
+            title: 'Ongoing Activities',
+            cls: 'badge-primary',
+            items: state.goals.filter((g) => getGoalStatus(g) === 'in-progress'),
+            empty: 'No ongoing initiatives right now.'
+          },
+          {
+            title: 'Pending Activities',
+            cls: 'badge-warning',
+            items: state.goals.filter((g) => {
+              const s = getGoalStatus(g);
+              return s === 'not-started' || s === 'on-hold';
+            }),
+            empty: 'No pending or on-hold initiatives.'
+          }
+        ].map((group) => `
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">${group.title}</h2>
+              <span class="badge ${group.cls}">${group.items.length}</span>
+            </div>
+            <div class="goal-list">
+              ${group.items.length ? group.items.map((g) => `
+                <div class="goal-row" style="padding:10px 12px;gap:6px">
+                  <div class="goal-row-top">
+                    <span class="goal-row-title" style="font-size:0.88rem;cursor:pointer" data-view="${g.id}">${escapeHtml(g.title)}</span>
+                    <strong style="font-size:0.84rem">${g.progress}%</strong>
+                  </div>
+                  <div class="progress-track">
+                    <div class="progress-fill ${progressColor(g.progress)}" style="width:${g.progress}%"></div>
+                  </div>
+                  <span style="font-size:0.75rem;color:var(--text-muted)">${escapeHtml(g.category)} · Deadline ${escapeHtml(g.due)}</span>
+                </div>
+              `).join('') : `<div style="font-size:0.82rem;color:var(--text-subtle);padding:6px 0">${group.empty}</div>`}
+            </div>
+          </div>
+        `).join('')}
+      </section>
     `;
   }
 
