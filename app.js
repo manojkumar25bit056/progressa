@@ -483,7 +483,7 @@
                   <span class="badge ${st.cls}">${st.text}</span>
                 </div>
                 <div>
-                  <h3 style="margin:0 0 4px;font-size:1.02rem">${escapeHtml(g.title)}</h3>
+                  <h3 style="margin:0 0 4px;font-size:1.02rem;cursor:pointer" data-view="${g.id}">${escapeHtml(g.title)}</h3>
                   ${g.description ? `<p style="margin:0 0 6px;font-size:0.84rem;color:var(--text-muted);line-height:1.45">${escapeHtml(g.description)}</p>` : ''}
                   <span style="font-size:0.8rem;color:var(--text-muted)">${escapeHtml(g.category)} · Deadline ${escapeHtml(g.due)}</span>
                 </div>
@@ -499,6 +499,7 @@
                 <div class="goal-card-actions">
                   ${g.progress < 100 ? `<button class="btn btn-primary btn-sm" data-inc="${g.id}">+10%</button>` : `<span class="badge badge-success">Done</span>`}
                   <div class="spacer"></div>
+                  <button class="btn btn-secondary btn-sm" data-view="${g.id}">View</button>
                   <button class="btn btn-secondary btn-sm" data-edit="${g.id}">Edit</button>
                   <button class="btn btn-danger btn-sm" data-delete="${g.id}">Delete</button>
                 </div>
@@ -943,6 +944,13 @@
       return;
     }
 
+    const viewBtn = e.target.closest('[data-view]');
+    if (viewBtn) {
+      const g = state.goals.find((item) => item.id === viewBtn.dataset.view);
+      if (g) openDetailModal(g);
+      return;
+    }
+
     const editBtn = e.target.closest('[data-edit]');
     if (editBtn) {
       const g = state.goals.find((item) => item.id === editBtn.dataset.edit);
@@ -1053,10 +1061,89 @@
     }
   });
 
+  // ---------- Initiative Details Modal ----------
+  const detailModalBackdrop = document.getElementById('detailModalBackdrop');
+  const detailModalBody = document.getElementById('detailModalBody');
+
+  function openDetailModal(g) {
+    const st = statusLabel(getGoalStatus(g));
+    detailModalBody.innerHTML = `
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+        <span class="badge ${priorityBadge(g.priority)}">${escapeHtml(g.priority)} Priority</span>
+        <span class="badge ${st.cls}">${st.text}</span>
+        <span class="badge badge-neutral">${escapeHtml(g.category)}</span>
+      </div>
+      <h3 style="margin:0 0 8px;font-size:1.25rem">${escapeHtml(g.title)}</h3>
+      <p style="margin:0 0 18px;font-size:0.9rem;color:var(--text-muted);line-height:1.55">
+        ${escapeHtml(g.description || 'No description provided for this initiative yet.')}
+      </p>
+      <div style="padding:14px;border-radius:var(--radius-md);background:var(--surface-alt);margin-bottom:18px">
+        <div style="display:flex;justify-content:space-between;font-size:0.84rem;margin-bottom:8px">
+          <span>Deadline: <strong>${escapeHtml(g.due)}</strong></span>
+          <strong>${g.progress}% Complete</strong>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill ${progressColor(g.progress)}" style="width:${g.progress}%"></div>
+        </div>
+      </div>
+      <div class="modal-footer" style="padding-top:0">
+        ${g.progress < 100 ? `<button type="button" class="btn btn-primary" data-detail-inc="${g.id}">+10% Progress</button>` : ''}
+        <button type="button" class="btn btn-secondary" data-detail-edit="${g.id}">Edit</button>
+        <button type="button" class="btn btn-danger" data-detail-delete="${g.id}">Delete</button>
+      </div>
+    `;
+    detailModalBackdrop.classList.remove('hidden');
+  }
+
+  function closeDetailModal() {
+    detailModalBackdrop.classList.add('hidden');
+  }
+
+  document.getElementById('closeDetailModalBtn').addEventListener('click', closeDetailModal);
+  detailModalBackdrop.addEventListener('click', (e) => {
+    if (e.target === detailModalBackdrop) closeDetailModal();
+  });
+
+  detailModalBody.addEventListener('click', (e) => {
+    const inc = e.target.closest('[data-detail-inc]');
+    if (inc) {
+      const g = state.goals.find((item) => item.id === inc.dataset.detailInc);
+      if (g && g.progress < 100) {
+        g.progress = Math.min(100, g.progress + 10);
+        addActivity(g.progress === 100 ? `Completed "${g.title}"` : `Updated "${g.title}" to ${g.progress}%`, g.progress === 100 ? 'success' : 'primary');
+        saveState();
+        showToast(g.progress === 100 ? 'Initiative completed!' : `${g.title}: ${g.progress}%`);
+        openDetailModal(g);
+        render();
+      }
+      return;
+    }
+    const edit = e.target.closest('[data-detail-edit]');
+    if (edit) {
+      const g = state.goals.find((item) => item.id === edit.dataset.detailEdit);
+      closeDetailModal();
+      if (g) openGoalModal(g);
+      return;
+    }
+    const del = e.target.closest('[data-detail-delete]');
+    if (del) {
+      const idx = state.goals.findIndex((item) => item.id === del.dataset.detailDelete);
+      if (idx !== -1) {
+        const [removed] = state.goals.splice(idx, 1);
+        addActivity(`Deleted initiative "${removed.title}"`, 'warning');
+        saveState();
+        closeDetailModal();
+        showToast('Initiative deleted');
+        render();
+      }
+    }
+  });
+
   // Escape key closes modal
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       closeGoalModal();
+      closeDetailModal();
       notifPopover.classList.add('hidden');
     }
   });
