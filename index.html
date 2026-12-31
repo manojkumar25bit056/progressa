@@ -8,7 +8,116 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="app-shell">
+  <!-- Auth Screen (First screen when not logged in) -->
+  <div class="auth-screen" id="authScreen">
+    <div class="auth-hero">
+      <div class="auth-hero-content">
+        <div class="brand auth-brand">
+          <span class="brand-logo" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+              <rect x="3" y="13" width="4" height="8" rx="1.5" fill="currentColor" opacity="0.45"/>
+              <rect x="10" y="9" width="4" height="12" rx="1.5" fill="currentColor" opacity="0.72"/>
+              <rect x="17" y="3" width="4" height="18" rx="1.5" fill="currentColor"/>
+            </svg>
+          </span>
+          <span class="brand-name">Progessa</span>
+        </div>
+        <h1>Track every milestone with clarity.</h1>
+        <p>Plan goals, manage daily tasks, and measure your progress in one clean, focused workspace.</p>
+        <div class="auth-stats">
+          <div class="auth-stat">
+            <strong>94%</strong>
+            <span>Avg. focus score</span>
+          </div>
+          <div class="auth-stat">
+            <strong>12d</strong>
+            <span>Streak momentum</span>
+          </div>
+          <div class="auth-stat">
+            <strong>+18%</strong>
+            <span>Velocity growth</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="auth-panel">
+      <div class="auth-card">
+        <div class="auth-mobile-brand">
+          <span class="brand-logo" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+              <rect x="3" y="13" width="4" height="8" rx="1.5" fill="currentColor" opacity="0.45"/>
+              <rect x="10" y="9" width="4" height="12" rx="1.5" fill="currentColor" opacity="0.72"/>
+              <rect x="17" y="3" width="4" height="18" rx="1.5" fill="currentColor"/>
+            </svg>
+          </span>
+          <span class="brand-name">Progessa</span>
+        </div>
+
+        <div class="auth-tabs" role="tablist" aria-label="Authentication mode">
+          <button type="button" class="auth-tab active" data-auth-tab="login" role="tab" aria-selected="true">Log In</button>
+          <button type="button" class="auth-tab" data-auth-tab="signup" role="tab" aria-selected="false">Sign Up</button>
+        </div>
+
+        <div class="auth-heading">
+          <h2 id="authTitle">Welcome back</h2>
+          <p id="authSubtitle">Sign in to continue to your Progessa dashboard.</p>
+        </div>
+
+        <div class="auth-error hidden" id="authError" role="alert"></div>
+
+        <!-- Login Form -->
+        <form id="loginForm" class="auth-form" novalidate>
+          <div class="form-group">
+            <label for="loginEmail">Email Address</label>
+            <input type="email" id="loginEmail" required placeholder="you@company.com" autocomplete="email" />
+          </div>
+          <div class="form-group">
+            <label for="loginPassword">Password</label>
+            <div class="password-wrap">
+              <input type="password" id="loginPassword" required placeholder="Enter your password" autocomplete="current-password" />
+              <button type="button" class="password-toggle" data-toggle-pw="loginPassword" aria-label="Show password">Show</button>
+            </div>
+          </div>
+          <div class="auth-row">
+            <label class="checkbox-label">
+              <input type="checkbox" id="rememberMe" checked />
+              <span>Remember me</span>
+            </label>
+            <button type="button" class="link-btn" data-auth-tab="signup">Need an account?</button>
+          </div>
+          <button type="submit" class="btn btn-primary auth-submit">Log In</button>
+        </form>
+
+        <!-- Sign Up Form -->
+        <form id="signupForm" class="auth-form hidden" novalidate>
+          <div class="form-group">
+            <label for="signupName">Full Name</label>
+            <input type="text" id="signupName" required placeholder="Alex Jordan" autocomplete="name" />
+          </div>
+          <div class="form-group">
+            <label for="signupEmail">Email Address</label>
+            <input type="email" id="signupEmail" required placeholder="you@company.com" autocomplete="email" />
+          </div>
+          <div class="form-group">
+            <label for="signupRole">Role <span class="optional-label">(optional)</span></label>
+            <input type="text" id="signupRole" placeholder="e.g. Product Lead" />
+          </div>
+          <div class="form-group">
+            <label for="signupPassword">Password</label>
+            <div class="password-wrap">
+              <input type="password" id="signupPassword" required placeholder="At least 6 characters" autocomplete="new-password" />
+              <button type="button" class="password-toggle" data-toggle-pw="signupPassword" aria-label="Show password">Show</button>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary auth-submit">Create Account</button>
+          <p class="auth-switch">Already have an account? <button type="button" class="link-btn" data-auth-tab="login">Log in</button></p>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-shell hidden" id="appShell">
     <!-- Mobile Sidebar Backdrop -->
     <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
 
@@ -87,6 +196,7 @@
             <span id="sidebarUserRole">Product Lead</span>
           </div>
         </div>
+        <button class="btn btn-secondary btn-sm logout-btn" id="sidebarLogoutBtn">Sign Out</button>
       </div>
     </aside>
 

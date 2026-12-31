@@ -2,6 +2,8 @@
   'use strict';
 
   const STORAGE_KEY = 'progessa_state_v1';
+  const AUTH_KEY = 'progessa_auth_v1';
+  const USERS_KEY = 'progessa_users_v1';
 
   const DEFAULT_STATE = {
     theme: 'light',
@@ -680,6 +682,13 @@
             </div>
             <button class="btn btn-danger btn-sm" id="resetDataBtn">Reset</button>
           </div>
+          <div class="switch-row">
+            <div>
+              <strong>Sign Out</strong>
+              <span>Return to the login and sign up screen</span>
+            </div>
+            <button class="btn btn-secondary btn-sm" id="settingsLogoutBtn">Sign Out</button>
+          </div>
         </div>
       </div>
     `;
@@ -908,6 +917,11 @@
       state = structuredClone(DEFAULT_STATE);
       showToast('Demo data restored');
       render();
+      return;
+    }
+
+    if (e.target.closest('#settingsLogoutBtn')) {
+      signOut();
     }
   });
 
@@ -962,6 +976,170 @@
     }
   });
 
-  // Initial render
-  render();
+  // ---------- Authentication (Login / Sign Up) ----------
+  const authScreen = document.getElementById('authScreen');
+  const appShell = document.getElementById('appShell');
+  const loginForm = document.getElementById('loginForm');
+  const signupForm = document.getElementById('signupForm');
+  const authError = document.getElementById('authError');
+  const authTitle = document.getElementById('authTitle');
+  const authSubtitle = document.getElementById('authSubtitle');
+
+  function loadUsers() {
+    try {
+      return JSON.parse(localStorage.getItem(USERS_KEY) || '[]');
+    } catch {
+      return [];
+    }
+  }
+
+  function saveUsers(users) {
+    try {
+      localStorage.setItem(USERS_KEY, JSON.stringify(users));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  function getSession() {
+    try {
+      return JSON.parse(localStorage.getItem(AUTH_KEY) || sessionStorage.getItem(AUTH_KEY) || 'null');
+    } catch {
+      return null;
+    }
+  }
+
+  function setSession(user, remember = true) {
+    const payload = JSON.stringify({ email: user.email, name: user.name, role: user.role || 'Member' });
+    localStorage.removeItem(AUTH_KEY);
+    sessionStorage.removeItem(AUTH_KEY);
+    if (remember) localStorage.setItem(AUTH_KEY, payload);
+    else sessionStorage.setItem(AUTH_KEY, payload);
+  }
+
+  function showAuthError(msg) {
+    authError.textContent = msg;
+    authError.classList.remove('hidden');
+  }
+
+  function clearAuthError() {
+    authError.textContent = '';
+    authError.classList.add('hidden');
+  }
+
+  function switchAuthTab(tab) {
+    clearAuthError();
+    const isSignup = tab === 'signup';
+    loginForm.classList.toggle('hidden', isSignup);
+    signupForm.classList.toggle('hidden', !isSignup);
+    document.querySelectorAll('.auth-tab').forEach((btn) => {
+      const active = btn.dataset.authTab === tab;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+    authTitle.textContent = isSignup ? 'Create your account' : 'Welcome back';
+    authSubtitle.textContent = isSignup
+      ? 'Start tracking goals and tasks with Progessa.'
+      : 'Sign in to continue to your Progessa dashboard.';
+  }
+
+  function enterApp(user) {
+    state.profile.name = user.name || state.profile.name;
+    state.profile.email = user.email || state.profile.email;
+    if (user.role) state.profile.role = user.role;
+    saveState();
+    authScreen.classList.add('hidden');
+    appShell.classList.remove('hidden');
+    render();
+  }
+
+  function signOut() {
+    localStorage.removeItem(AUTH_KEY);
+    sessionStorage.removeItem(AUTH_KEY);
+    toggleSidebar(false);
+    appShell.classList.add('hidden');
+    authScreen.classList.remove('hidden');
+    loginForm.reset();
+    signupForm.reset();
+    switchAuthTab('login');
+    showToast('Signed out');
+  }
+
+  document.querySelectorAll('[data-auth-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => switchAuthTab(btn.dataset.authTab));
+  });
+
+  document.querySelectorAll('[data-toggle-pw]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const input = document.getElementById(btn.dataset.togglePw);
+      if (!input) return;
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.textContent = show ? 'Hide' : 'Show';
+      btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    });
+  });
+
+  loginForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    clearAuthError();
+    const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+    const password = document.getElementById('loginPassword').value;
+    const remember = document.getElementById('rememberMe').checked;
+
+    if (!email || !email.includes('@')) return showAuthError('Please enter a valid email address.');
+    if (!password) return showAuthError('Please enter your password.');
+
+    const users = loadUsers();
+    const match = users.find((u) => u.email.toLowerCase() === email);
+    if (match && match.password !== password) {
+      return showAuthError('Incorrect password for this account.');
+    }
+
+    const user = match || {
+      name: email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+      email,
+      role: state.profile.role || 'Product Lead'
+    };
+    setSession(user, remember);
+    enterApp(user);
+    showToast(`Welcome back, ${user.name.split(' ')[0]}!`);
+  });
+
+  signupForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    clearAuthError();
+    const name = document.getElementById('signupName').value.trim();
+    const email = document.getElementById('signupEmail').value.trim().toLowerCase();
+    const role = document.getElementById('signupRole').value.trim() || 'Member';
+    const password = document.getElementById('signupPassword').value;
+
+    if (!name) return showAuthError('Please enter your full name.');
+    if (!email || !email.includes('@')) return showAuthError('Please enter a valid email address.');
+    if (password.length < 6) return showAuthError('Password must be at least 6 characters.');
+
+    const users = loadUsers();
+    if (users.some((u) => u.email.toLowerCase() === email)) {
+      return showAuthError('An account with this email already exists. Please log in.');
+    }
+
+    const newUser = { name, email, role, password };
+    users.push(newUser);
+    saveUsers(users);
+    setSession(newUser, true);
+    enterApp(newUser);
+    showToast(`Account created! Welcome, ${name.split(' ')[0]}.`);
+  });
+
+  document.getElementById('sidebarLogoutBtn').addEventListener('click', signOut);
+
+  // Initial boot: show Auth screen first unless a session exists
+  applyTheme();
+  const activeSession = getSession();
+  if (activeSession) {
+    enterApp(activeSession);
+  } else {
+    appShell.classList.add('hidden');
+    authScreen.classList.remove('hidden');
+  }
 })();
