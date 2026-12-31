@@ -624,6 +624,19 @@
     return task.done ? 'completed' : 'not-started';
   }
 
+  function recalculateGoalProgress(goalId) {
+    if (!goalId) return;
+    const g = state.goals.find((item) => item.id === goalId);
+    if (!g) return;
+    const linked = state.tasks.filter((t) => t.goalId === goalId);
+    if (!linked.length) return;
+    const done = linked.filter((t) => t.done).length;
+    g.progress = Math.round((done / linked.length) * 100);
+    if (g.progress === 100) g.status = 'completed';
+    else if (g.progress === 0) g.status = 'not-started';
+    else g.status = 'in-progress';
+  }
+
   function renderTasks() {
     const q = state.search.trim().toLowerCase();
     const filtered = state.tasks.filter((t) => {
@@ -665,6 +678,10 @@
               <option value="">Unassigned</option>
               ${getTeamMembers().map((m) => `<option value="${escapeHtml(m.name)}">${escapeHtml(m.name)}</option>`).join('')}
             </select>
+            <select id="newTaskGoal" aria-label="Link to initiative">
+              <option value="">No Initiative</option>
+              ${state.goals.map((g) => `<option value="${g.id}">${escapeHtml(g.title)}</option>`).join('')}
+            </select>
             <button type="submit" class="btn btn-primary">Add Task</button>
           </div>
         </form>
@@ -691,6 +708,7 @@
                 <div class="task-title">${escapeHtml(t.title)}</div>
                 ${t.description ? `<div style="font-size:0.82rem;color:var(--text-muted);margin-top:2px">${escapeHtml(t.description)}</div>` : ''}
                 ${t.due ? `<div style="font-size:0.76rem;color:var(--text-subtle);margin-top:4px">Deadline: ${escapeHtml(t.due)}</div>` : ''}
+                ${t.goalId ? `<div style="font-size:0.75rem;color:var(--primary-text);margin-top:3px">Initiative: ${escapeHtml((state.goals.find((g) => g.id === t.goalId) || {}).title || '')}</div>` : ''}
               </div>
               <select data-assign-task="${t.id}" aria-label="Assign task" style="padding:5px 8px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface);font-size:0.78rem">
                 <option value="">Unassigned</option>
@@ -1327,7 +1345,9 @@
 
     const delTaskBtn = e.target.closest('[data-delete-task]');
     if (delTaskBtn) {
+      const target = state.tasks.find((t) => t.id === delTaskBtn.dataset.deleteTask);
       state.tasks = state.tasks.filter((t) => t.id !== delTaskBtn.dataset.deleteTask);
+      if (target?.goalId) recalculateGoalProgress(target.goalId);
       saveState();
       showToast('Task removed');
       return render();
@@ -1419,6 +1439,7 @@
       if (t) {
         t.done = !t.done;
         t.status = t.done ? 'completed' : 'in-progress';
+        if (t.goalId) recalculateGoalProgress(t.goalId);
         if (t.done) addActivity(`Completed task "${t.title}"`, 'success');
         saveState();
         render();
@@ -1447,6 +1468,7 @@
       const title = input.value.trim();
       if (!title) return;
       const status = document.getElementById('newTaskStatus').value;
+      const goalId = document.getElementById('newTaskGoal').value;
       state.tasks.unshift({
         id: 't' + Date.now(),
         title,
@@ -1454,9 +1476,11 @@
         due: document.getElementById('newTaskDue').value,
         priority: document.getElementById('newTaskPriority').value,
         assignee: document.getElementById('newTaskAssignee').value,
+        goalId,
         status,
         done: status === 'completed'
       });
+      if (goalId) recalculateGoalProgress(goalId);
       addActivity(`Added task "${title}"`);
       if (document.getElementById('newTaskAssignee').value) {
         pushNotification(`Task assigned: "${title}" → ${document.getElementById('newTaskAssignee').value}.`, 'assignment');
