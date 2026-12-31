@@ -346,9 +346,18 @@
             <input type="date" id="goalDue" required />
           </div>
           <div class="form-group">
-            <label for="goalProgress">Progress: <span id="goalProgressValue">0</span>%</label>
-            <input type="range" id="goalProgress" min="0" max="100" step="5" value="0" />
+            <label for="goalStatus">Status</label>
+            <select id="goalStatus">
+              <option value="not-started">Not Started</option>
+              <option value="in-progress" selected>In Progress</option>
+              <option value="on-hold">On Hold</option>
+              <option value="completed">Completed</option>
+            </select>
           </div>
+        </div>
+        <div class="form-group">
+          <label for="goalProgress">Progress: <span id="goalProgressValue">0</span>%</label>
+          <input type="range" id="goalProgress" min="0" max="100" step="5" value="0" />
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary" id="cancelGoalBtn">Cancel</button>

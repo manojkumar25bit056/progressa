@@ -104,14 +104,16 @@
   }
 
   function getGoalStatus(goal) {
+    if (goal.status) return goal.status;
     if (goal.progress >= 100) return 'completed';
-    if (goal.progress < 35 && goal.priority === 'High') return 'at-risk';
+    if (goal.progress === 0) return 'not-started';
     return 'in-progress';
   }
 
   function statusLabel(status) {
     if (status === 'completed') return { text: 'Completed', cls: 'badge-success' };
-    if (status === 'at-risk') return { text: 'At Risk', cls: 'badge-danger' };
+    if (status === 'on-hold') return { text: 'On Hold', cls: 'badge-warning' };
+    if (status === 'not-started') return { text: 'Not Started', cls: 'badge-neutral' };
     return { text: 'In Progress', cls: 'badge-primary' };
   }
 
@@ -449,9 +451,10 @@
     const goals = getFilteredGoals();
     const filters = [
       { id: 'all', label: 'All' },
+      { id: 'not-started', label: 'Not Started' },
       { id: 'in-progress', label: 'In Progress' },
-      { id: 'completed', label: 'Completed' },
-      { id: 'at-risk', label: 'At Risk' }
+      { id: 'on-hold', label: 'On Hold' },
+      { id: 'completed', label: 'Completed' }
     ];
 
     return `
@@ -793,6 +796,7 @@
     document.getElementById('goalDescription').value = goal?.description || '';
     document.getElementById('goalCategory').value = goal?.category || 'Product';
     document.getElementById('goalPriority').value = goal?.priority || 'Medium';
+    document.getElementById('goalStatus').value = goal ? getGoalStatus(goal) : 'not-started';
     document.getElementById('goalDue').value = goal?.due || '2027-01-31';
     const pct = goal?.progress ?? 0;
     goalProgressInput.value = pct;
@@ -812,13 +816,16 @@
   goalForm.addEventListener('submit', (e) => {
     e.preventDefault();
     const id = document.getElementById('goalId').value;
+    const status = document.getElementById('goalStatus').value;
+    const progressVal = status === 'completed' ? 100 : status === 'not-started' ? 0 : Number(goalProgressInput.value);
     const payload = {
       title: document.getElementById('goalTitle').value.trim(),
       description: document.getElementById('goalDescription').value.trim(),
       category: document.getElementById('goalCategory').value,
       priority: document.getElementById('goalPriority').value,
+      status,
       due: document.getElementById('goalDue').value,
-      progress: Number(goalProgressInput.value)
+      progress: progressVal
     };
     if (!payload.title) return;
 
