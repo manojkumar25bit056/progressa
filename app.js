@@ -152,6 +152,37 @@
     state.activity = state.activity.slice(0, 8);
   }
 
+  function pushNotification(text, category = 'update') {
+    if (state.notifications.some((n) => n.text === text && n.unread)) return;
+    state.notifications.unshift({
+      id: 'n' + Date.now() + Math.floor(Math.random() * 1000),
+      text,
+      category,
+      time: 'Just now',
+      unread: true
+    });
+    state.notifications = state.notifications.slice(0, 20);
+  }
+
+  function checkApproachingDeadlines() {
+    const now = new Date();
+    const soonMs = 14 * 24 * 60 * 60 * 1000;
+    state.goals.forEach((g) => {
+      if (!g.due || g.progress >= 100) return;
+      const diff = new Date(g.due) - now;
+      if (diff >= 0 && diff <= soonMs) {
+        pushNotification(`Approaching deadline: "${g.title}" is due ${g.due}.`, 'deadline');
+      }
+    });
+    state.tasks.forEach((t) => {
+      if (!t.due || t.done) return;
+      const diff = new Date(t.due) - now;
+      if (diff >= 0 && diff <= soonMs) {
+        pushNotification(`Task deadline soon: "${t.title}" is due ${t.due}.`, 'deadline');
+      }
+    });
+  }
+
   function applyTheme() {
     document.documentElement.setAttribute('data-theme', state.theme);
   }
@@ -1103,10 +1134,12 @@
       const idx = state.goals.findIndex((g) => g.id === id);
       if (idx !== -1) state.goals[idx] = { ...state.goals[idx], ...payload };
       addActivity(`Updated initiative "${payload.title}" to ${payload.progress}%`);
+      pushNotification(`Initiative updated: "${payload.title}" is now ${payload.progress}%.`, 'initiative');
       showToast('Initiative updated');
     } else {
       state.goals.unshift({ id: 'g' + Date.now(), ...payload });
       addActivity(`Created new initiative "${payload.title}"`);
+      pushNotification(`New initiative created: "${payload.title}".`, 'initiative');
       showToast('Initiative created');
     }
     saveState();
@@ -1337,6 +1370,7 @@
       if (t) {
         t.assignee = assignSelect.value;
         addActivity(t.assignee ? `Assigned "${t.title}" to ${t.assignee}` : `Unassigned "${t.title}"`);
+        if (t.assignee) pushNotification(`Task assigned: "${t.title}" → ${t.assignee}.`, 'assignment');
         saveState();
         showToast(t.assignee ? `Assigned to ${t.assignee}` : 'Task unassigned');
         render();
@@ -1388,6 +1422,9 @@
         done: status === 'completed'
       });
       addActivity(`Added task "${title}"`);
+      if (document.getElementById('newTaskAssignee').value) {
+        pushNotification(`Task assigned: "${title}" → ${document.getElementById('newTaskAssignee').value}.`, 'assignment');
+      }
       saveState();
       showToast('Task added');
       render();
@@ -1629,6 +1666,7 @@
     state.profile.name = user.name || state.profile.name;
     state.profile.email = user.email || state.profile.email;
     if (user.role) state.profile.role = user.role;
+    checkApproachingDeadlines();
     saveState();
     authScreen.classList.add('hidden');
     appShell.classList.remove('hidden');
