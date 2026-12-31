@@ -148,7 +148,12 @@
   }
 
   function addActivity(text, tone = 'primary') {
-    state.activity.unshift({ text, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), tone });
+    state.activity.unshift({
+      text,
+      actor: state.profile.name || 'Alex Jordan',
+      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      tone
+    });
     state.activity = state.activity.slice(0, 50);
   }
 
@@ -1239,13 +1244,38 @@
   }
 
   function renderActivity() {
+    const counts = {};
+    state.activity.forEach((a) => {
+      const who = a.actor || state.profile.name || 'Alex Jordan';
+      counts[who] = (counts[who] || 0) + 1;
+    });
+    const contributors = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+
     return `
       <div class="page-header">
         <div>
           <h1>Activity History</h1>
-          <p>Complete timeline of changes made to initiatives and tasks.</p>
+          <p>Track all changes, updates, and team member contributions.</p>
         </div>
         <button class="btn btn-secondary btn-sm" id="clearActivityBtn">Clear History</button>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Member Contributions</h2>
+            <p class="card-subtitle">Activity count by workspace member</p>
+          </div>
+          <span class="badge badge-primary">${state.activity.length} total events</span>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px">
+          ${contributors.length ? contributors.map(([name, count]) => `
+            <div style="display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;background:var(--surface-alt);font-size:0.84rem">
+              <div class="avatar" style="width:24px;height:24px;font-size:0.65rem">${getInitials(name)}</div>
+              <strong>${escapeHtml(name)}</strong>
+              <span class="badge badge-primary">${count}</span>
+            </div>
+          `).join('') : '<span style="font-size:0.84rem;color:var(--text-muted)">No contributions recorded yet.</span>'}
+        </div>
       </div>
       <div class="card">
         <div class="activity-list">
@@ -1254,7 +1284,7 @@
               <span class="activity-dot ${a.tone || 'primary'}"></span>
               <div class="activity-body" style="flex:1">
                 ${escapeHtml(a.text)}
-                <span>${escapeHtml(a.time)}</span>
+                <span>${escapeHtml(a.actor || state.profile.name)} · ${escapeHtml(a.time)}</span>
               </div>
               <span class="badge ${a.tone === 'success' ? 'badge-success' : a.tone === 'warning' ? 'badge-warning' : 'badge-primary'}">
                 ${a.tone === 'success' ? 'Completed' : a.tone === 'warning' ? 'Alert' : 'Update'}
