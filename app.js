@@ -10,6 +10,8 @@
     route: 'dashboard',
     chartRange: 'week',
     goalFilter: 'all',
+    goalCategoryFilter: 'all',
+    goalSort: 'default',
     taskFilter: 'all',
     search: '',
     profile: {
@@ -290,14 +292,25 @@
   }
 
   // ---------- Views ----------
+  const PRIORITY_RANK = { High: 3, Medium: 2, Low: 1 };
+
   function getFilteredGoals() {
     const q = state.search.trim().toLowerCase();
-    return state.goals.filter((g) => {
+    const list = state.goals.filter((g) => {
       const status = getGoalStatus(g);
       const matchesFilter = state.goalFilter === 'all' || status === state.goalFilter;
-      const matchesQuery = !q || g.title.toLowerCase().includes(q) || g.category.toLowerCase().includes(q);
-      return matchesFilter && matchesQuery;
+      const matchesCategory = state.goalCategoryFilter === 'all' || g.category === state.goalCategoryFilter;
+      const matchesQuery = !q || g.title.toLowerCase().includes(q) || g.category.toLowerCase().includes(q) || (g.description || '').toLowerCase().includes(q);
+      return matchesFilter && matchesCategory && matchesQuery;
     });
+
+    if (state.goalSort === 'deadline') list.sort((a, b) => (a.due || '').localeCompare(b.due || ''));
+    else if (state.goalSort === 'progress-desc') list.sort((a, b) => b.progress - a.progress);
+    else if (state.goalSort === 'progress-asc') list.sort((a, b) => a.progress - b.progress);
+    else if (state.goalSort === 'priority') list.sort((a, b) => (PRIORITY_RANK[b.priority] || 0) - (PRIORITY_RANK[a.priority] || 0));
+    else if (state.goalSort === 'title') list.sort((a, b) => a.title.localeCompare(b.title));
+
+    return list;
   }
 
   function renderDashboard() {
@@ -472,7 +485,25 @@
             <button class="chip ${state.goalFilter === f.id ? 'active' : ''}" data-goal-filter="${f.id}">${f.label}</button>
           `).join('')}
         </div>
-        <span style="font-size:0.84rem;color:var(--text-muted)">${goals.length} goal${goals.length === 1 ? '' : 's'} shown</span>
+        <span style="font-size:0.84rem;color:var(--text-muted)">${goals.length} initiative${goals.length === 1 ? '' : 's'} shown</span>
+      </div>
+
+      <div class="card" style="padding:14px">
+        <div class="task-add-bar">
+          <input type="text" id="initiativeSearchInput" value="${escapeHtml(state.search)}" placeholder="Search by title, description, or category..." aria-label="Search initiatives" />
+          <select id="initiativeCategorySelect" aria-label="Filter by category">
+            <option value="all" ${state.goalCategoryFilter === 'all' ? 'selected' : ''}>All Categories</option>
+            ${['Product', 'Engineering', 'Design', 'Growth', 'Personal'].map((c) => `<option value="${c}" ${state.goalCategoryFilter === c ? 'selected' : ''}>${c}</option>`).join('')}
+          </select>
+          <select id="initiativeSortSelect" aria-label="Sort initiatives">
+            <option value="default" ${state.goalSort === 'default' ? 'selected' : ''}>Sort: Default</option>
+            <option value="deadline" ${state.goalSort === 'deadline' ? 'selected' : ''}>Deadline (Soonest)</option>
+            <option value="progress-desc" ${state.goalSort === 'progress-desc' ? 'selected' : ''}>Progress (High → Low)</option>
+            <option value="progress-asc" ${state.goalSort === 'progress-asc' ? 'selected' : ''}>Progress (Low → High)</option>
+            <option value="priority" ${state.goalSort === 'priority' ? 'selected' : ''}>Priority (High → Low)</option>
+            <option value="title" ${state.goalSort === 'title' ? 'selected' : ''}>Title (A → Z)</option>
+          </select>
+        </div>
       </div>
 
       ${goals.length ? `
@@ -1110,6 +1141,14 @@
   });
 
   main.addEventListener('change', (e) => {
+    if (e.target.id === 'initiativeCategorySelect') {
+      state.goalCategoryFilter = e.target.value;
+      return render();
+    }
+    if (e.target.id === 'initiativeSortSelect') {
+      state.goalSort = e.target.value;
+      return render();
+    }
     const toggleTask = e.target.closest('[data-toggle-task]');
     if (toggleTask) {
       const t = state.tasks.find((item) => item.id === toggleTask.dataset.toggleTask);
@@ -1118,6 +1157,20 @@
         if (t.done) addActivity(`Completed task "${t.title}"`, 'success');
         saveState();
         render();
+      }
+    }
+  });
+
+  main.addEventListener('input', (e) => {
+    if (e.target.id === 'initiativeSearchInput') {
+      state.search = e.target.value;
+      document.getElementById('globalSearch').value = state.search;
+      const pos = e.target.selectionStart;
+      render();
+      const restored = document.getElementById('initiativeSearchInput');
+      if (restored) {
+        restored.focus();
+        restored.setSelectionRange(pos, pos);
       }
     }
   });
