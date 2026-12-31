@@ -1335,10 +1335,34 @@
           <div class="progress-fill ${progressColor(g.progress)}" style="width:${g.progress}%"></div>
         </div>
       </div>
-      <div class="modal-footer" style="padding-top:0">
+      <div class="modal-footer" style="padding-top:0;margin-bottom:18px">
         ${g.progress < 100 ? `<button type="button" class="btn btn-primary" data-detail-inc="${g.id}">+10% Progress</button>` : ''}
         <button type="button" class="btn btn-secondary" data-detail-edit="${g.id}">Edit</button>
         <button type="button" class="btn btn-danger" data-detail-delete="${g.id}">Delete</button>
+      </div>
+      <div style="border-top:1px solid var(--border);padding-top:16px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <strong style="font-size:0.9rem">Team Discussion</strong>
+          <span style="font-size:0.78rem;color:var(--text-muted)">${(g.comments || []).length} comment${(g.comments || []).length === 1 ? '' : 's'}</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;max-height:170px;overflow-y:auto;margin-bottom:12px">
+          ${(g.comments || []).length ? g.comments.map((c) => `
+            <div style="display:flex;gap:10px;padding:9px 11px;border-radius:var(--radius-sm);background:var(--surface-alt);font-size:0.84rem">
+              <div class="avatar" style="width:28px;height:28px;font-size:0.7rem">${getInitials(c.author)}</div>
+              <div style="flex:1;min-width:0">
+                <div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:2px">
+                  <strong>${escapeHtml(c.author)}</strong>
+                  <span style="font-size:0.74rem;color:var(--text-subtle)">${escapeHtml(c.time)}</span>
+                </div>
+                <div style="color:var(--text-muted);line-height:1.4">${escapeHtml(c.text)}</div>
+              </div>
+            </div>
+          `).join('') : '<div style="font-size:0.82rem;color:var(--text-subtle);padding:6px 0">No comments yet. Start the discussion below!</div>'}
+        </div>
+        <form id="detailCommentForm" data-comment-goal="${g.id}" style="display:flex;gap:8px">
+          <input type="text" id="detailCommentInput" placeholder="Write an update or comment..." required style="flex:1;padding:8px 12px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface);outline:none;font-size:0.86rem" />
+          <button type="submit" class="btn btn-primary btn-sm">Post</button>
+        </form>
       </div>
     `;
     detailModalBackdrop.classList.remove('hidden');
@@ -1385,6 +1409,27 @@
         showToast('Initiative deleted');
         render();
       }
+    }
+  });
+
+  detailModalBody.addEventListener('submit', (e) => {
+    if (e.target.id === 'detailCommentForm') {
+      e.preventDefault();
+      const g = state.goals.find((item) => item.id === e.target.dataset.commentGoal);
+      const input = document.getElementById('detailCommentInput');
+      const text = input?.value.trim();
+      if (!g || !text) return;
+      if (!Array.isArray(g.comments)) g.comments = [];
+      g.comments.push({
+        id: 'c' + Date.now(),
+        author: state.profile.name,
+        text,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      });
+      addActivity(`${state.profile.name} commented on "${g.title}"`);
+      saveState();
+      showToast('Comment posted');
+      openDetailModal(g);
     }
   });
 
