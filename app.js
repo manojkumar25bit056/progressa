@@ -1560,6 +1560,27 @@
         <button type="button" class="btn btn-secondary" data-detail-edit="${g.id}">Edit</button>
         <button type="button" class="btn btn-danger" data-detail-delete="${g.id}">Delete</button>
       </div>
+      <div style="border-top:1px solid var(--border);padding-top:14px;margin-bottom:16px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <strong style="font-size:0.9rem">Attachments</strong>
+          <label class="btn btn-secondary btn-sm" style="cursor:pointer">
+            + Upload File
+            <input type="file" id="detailFileInput" data-attach-goal="${g.id}" accept="image/*,.pdf,.doc,.docx,.txt,.csv,.xlsx,.zip" hidden />
+          </label>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          ${(g.attachments || []).length ? g.attachments.map((f) => `
+            <div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--radius-sm);background:var(--surface-alt);font-size:0.82rem">
+              ${f.type && f.type.startsWith('image/') ? `<img src="${f.dataUrl}" alt="${escapeHtml(f.name)}" style="width:36px;height:36px;border-radius:6px;object-fit:cover;flex-shrink:0" />` : `<span class="badge badge-neutral">DOC</span>`}
+              <div style="flex:1;min-width:0">
+                <a href="${f.dataUrl}" download="${escapeHtml(f.name)}" style="color:var(--primary-text);text-decoration:none;font-weight:500;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(f.name)}</a>
+                <span style="font-size:0.72rem;color:var(--text-subtle)">${Math.max(1, Math.round((f.size || 0) / 1024))} KB</span>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" data-remove-attachment="${f.id}" data-attach-goal="${g.id}" aria-label="Remove attachment">Remove</button>
+            </div>
+          `).join('') : '<div style="font-size:0.82rem;color:var(--text-subtle)">No files attached yet. Upload documents or images above.</div>'}
+        </div>
+      </div>
       <div style="border-top:1px solid var(--border);padding-top:16px">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
           <strong style="font-size:0.9rem">Team Discussion</strong>
@@ -1618,6 +1639,17 @@
       if (g) openGoalModal(g);
       return;
     }
+    const remAtt = e.target.closest('[data-remove-attachment]');
+    if (remAtt) {
+      const g = state.goals.find((item) => item.id === remAtt.dataset.attachGoal);
+      if (g && Array.isArray(g.attachments)) {
+        g.attachments = g.attachments.filter((f) => f.id !== remAtt.dataset.removeAttachment);
+        saveState();
+        showToast('Attachment removed');
+        openDetailModal(g);
+      }
+      return;
+    }
     const del = e.target.closest('[data-detail-delete]');
     if (del) {
       const idx = state.goals.findIndex((item) => item.id === del.dataset.detailDelete);
@@ -1629,6 +1661,36 @@
         showToast('Initiative deleted');
         render();
       }
+    }
+  });
+
+  detailModalBody.addEventListener('change', (e) => {
+    if (e.target.id === 'detailFileInput') {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      if (file.size > 1.5 * 1024 * 1024) {
+        showToast('File must be under 1.5 MB for local storage');
+        e.target.value = '';
+        return;
+      }
+      const g = state.goals.find((item) => item.id === e.target.dataset.attachGoal);
+      if (!g) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (!Array.isArray(g.attachments)) g.attachments = [];
+        g.attachments.push({
+          id: 'f' + Date.now(),
+          name: file.name,
+          size: file.size,
+          type: file.type,
+          dataUrl: reader.result
+        });
+        addActivity(`Attached "${file.name}" to "${g.title}"`);
+        saveState();
+        showToast(`Attached ${file.name}`);
+        openDetailModal(g);
+      };
+      reader.readAsDataURL(file);
     }
   });
 
