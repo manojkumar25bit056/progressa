@@ -148,8 +148,8 @@
   }
 
   function addActivity(text, tone = 'primary') {
-    state.activity.unshift({ text, time: 'Just now', tone });
-    state.activity = state.activity.slice(0, 8);
+    state.activity.unshift({ text, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }), tone });
+    state.activity = state.activity.slice(0, 50);
   }
 
   function pushNotification(text, category = 'update') {
@@ -1070,6 +1070,34 @@
     `;
   }
 
+  function renderActivity() {
+    return `
+      <div class="page-header">
+        <div>
+          <h1>Activity History</h1>
+          <p>Complete timeline of changes made to initiatives and tasks.</p>
+        </div>
+        <button class="btn btn-secondary btn-sm" id="clearActivityBtn">Clear History</button>
+      </div>
+      <div class="card">
+        <div class="activity-list">
+          ${state.activity.length ? state.activity.map((a) => `
+            <div class="activity-item" style="padding:10px 0;border-bottom:1px solid var(--border)">
+              <span class="activity-dot ${a.tone || 'primary'}"></span>
+              <div class="activity-body" style="flex:1">
+                ${escapeHtml(a.text)}
+                <span>${escapeHtml(a.time)}</span>
+              </div>
+              <span class="badge ${a.tone === 'success' ? 'badge-success' : a.tone === 'warning' ? 'badge-warning' : 'badge-primary'}">
+                ${a.tone === 'success' ? 'Completed' : a.tone === 'warning' ? 'Alert' : 'Update'}
+              </span>
+            </div>
+          `).join('') : '<div class="empty-state">No activity recorded yet.</div>'}
+        </div>
+      </div>
+    `;
+  }
+
   function render() {
     syncShell();
     const main = document.getElementById('mainContent');
@@ -1080,6 +1108,7 @@
     else if (state.route === 'team') main.innerHTML = renderTeam();
     else if (state.route === 'analytics') main.innerHTML = renderAnalytics();
     else if (state.route === 'notifications') main.innerHTML = renderNotifications();
+    else if (state.route === 'activity') main.innerHTML = renderActivity();
     else if (state.route === 'settings') main.innerHTML = renderSettings();
     else main.innerHTML = renderDashboard();
   }
@@ -1344,6 +1373,13 @@
     if (e.target.closest('#calNextBtn')) {
       state.calMonth = (state.calMonth ?? 0) + 1;
       if (state.calMonth > 11) { state.calMonth = 0; state.calYear = (state.calYear ?? 2027) + 1; }
+      return render();
+    }
+
+    if (e.target.closest('#clearActivityBtn')) {
+      state.activity = [];
+      saveState();
+      showToast('Activity history cleared');
       return render();
     }
 
