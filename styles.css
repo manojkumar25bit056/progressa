@@ -1489,3 +1489,57 @@ button {
     width: min(300px, calc(100vw - 24px));
   }
 }
+
+/* ---------- Enhanced Mobile & Touch-Friendly Polish ---------- */
+@media (max-width: 768px) {
+  .nav-item,
+  .btn,
+  .icon-btn,
+  .chip {
+    min-height: 44px;
+  }
+
+  input[type="text"],
+  input[type="email"],
+  input[type="password"],
+  input[type="date"],
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  .chip-group {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 4px;
+    width: 100%;
+  }
+
+  .chip {
+    flex-shrink: 0;
+  }
+
+  .task-item {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .task-add-bar {
+    flex-direction: column;
+  }
+
+  .task-add-bar > * {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .goals-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .modal {
+    max-height: 92vh;
+    overflow-y: auto;
+  }
+}
