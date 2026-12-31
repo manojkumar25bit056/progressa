@@ -981,15 +981,28 @@
   const appShell = document.getElementById('appShell');
   const loginForm = document.getElementById('loginForm');
   const signupForm = document.getElementById('signupForm');
+  const forgotForm = document.getElementById('forgotForm');
   const authError = document.getElementById('authError');
   const authTitle = document.getElementById('authTitle');
   const authSubtitle = document.getElementById('authSubtitle');
 
+  const DEMO_USER = {
+    name: 'Alex Jordan',
+    email: 'demo@progessa.io',
+    role: 'Product Lead',
+    password: 'progessa123'
+  };
+
   function loadUsers() {
     try {
-      return JSON.parse(localStorage.getItem(USERS_KEY) || '[]');
+      const users = JSON.parse(localStorage.getItem(USERS_KEY) || '[]');
+      if (!users.some((u) => u.email.toLowerCase() === DEMO_USER.email)) {
+        users.push(DEMO_USER);
+        saveUsers(users);
+      }
+      return users;
     } catch {
-      return [];
+      return [DEMO_USER];
     }
   }
 
@@ -1030,17 +1043,25 @@
   function switchAuthTab(tab) {
     clearAuthError();
     const isSignup = tab === 'signup';
-    loginForm.classList.toggle('hidden', isSignup);
+    const isForgot = tab === 'forgot';
+    loginForm.classList.toggle('hidden', isSignup || isForgot);
     signupForm.classList.toggle('hidden', !isSignup);
+    forgotForm.classList.toggle('hidden', !isForgot);
     document.querySelectorAll('.auth-tab').forEach((btn) => {
-      const active = btn.dataset.authTab === tab;
+      const active = btn.dataset.authTab === (isForgot ? 'login' : tab);
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-selected', String(active));
     });
-    authTitle.textContent = isSignup ? 'Create your account' : 'Welcome back';
-    authSubtitle.textContent = isSignup
-      ? 'Start tracking goals and tasks with Progessa.'
-      : 'Sign in to continue to your Progessa dashboard.';
+    if (isForgot) {
+      authTitle.textContent = 'Reset your password';
+      authSubtitle.textContent = 'Enter your email and choose a new password.';
+    } else if (isSignup) {
+      authTitle.textContent = 'Create your account';
+      authSubtitle.textContent = 'Start tracking goals and tasks with Progessa.';
+    } else {
+      authTitle.textContent = 'Welcome back';
+      authSubtitle.textContent = 'Sign in to continue to your Progessa dashboard.';
+    }
   }
 
   function enterApp(user) {
@@ -1061,6 +1082,7 @@
     authScreen.classList.remove('hidden');
     loginForm.reset();
     signupForm.reset();
+    forgotForm.reset();
     switchAuthTab('login');
     showToast('Signed out');
   }
@@ -1092,18 +1114,41 @@
 
     const users = loadUsers();
     const match = users.find((u) => u.email.toLowerCase() === email);
-    if (match && match.password !== password) {
-      return showAuthError('Incorrect password for this account.');
+    if (!match) {
+      return showAuthError('No account found with this email. Please sign up first.');
+    }
+    if (match.password !== password) {
+      return showAuthError('Incorrect password. Try again or use Forgot password.');
     }
 
-    const user = match || {
-      name: email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
-      email,
-      role: state.profile.role || 'Product Lead'
-    };
-    setSession(user, remember);
-    enterApp(user);
-    showToast(`Welcome back, ${user.name.split(' ')[0]}!`);
+    setSession(match, remember);
+    enterApp(match);
+    showToast(`Welcome back, ${match.name.split(' ')[0]}!`);
+  });
+
+  forgotForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    clearAuthError();
+    const email = document.getElementById('forgotEmail').value.trim().toLowerCase();
+    const newPassword = document.getElementById('forgotNewPassword').value;
+    const confirmPassword = document.getElementById('forgotConfirmPassword').value;
+
+    if (!email || !email.includes('@')) return showAuthError('Please enter a valid email address.');
+    if (newPassword.length < 6) return showAuthError('New password must be at least 6 characters.');
+    if (newPassword !== confirmPassword) return showAuthError('Passwords do not match.');
+
+    const users = loadUsers();
+    const idx = users.findIndex((u) => u.email.toLowerCase() === email);
+    if (idx === -1) {
+      return showAuthError('No account found with this email address.');
+    }
+
+    users[idx].password = newPassword;
+    saveUsers(users);
+    forgotForm.reset();
+    switchAuthTab('login');
+    document.getElementById('loginEmail').value = email;
+    showToast('Password reset successful. Please log in.');
   });
 
   signupForm.addEventListener('submit', (e) => {

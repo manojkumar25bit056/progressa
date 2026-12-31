@@ -84,9 +84,34 @@
               <input type="checkbox" id="rememberMe" checked />
               <span>Remember me</span>
             </label>
-            <button type="button" class="link-btn" data-auth-tab="signup">Need an account?</button>
+            <button type="button" class="link-btn" data-auth-tab="forgot">Forgot password?</button>
           </div>
           <button type="submit" class="btn btn-primary auth-submit">Log In</button>
+          <p class="auth-switch">Demo: <strong>demo@progessa.io</strong> / <strong>progessa123</strong></p>
+        </form>
+
+        <!-- Forgot Password Form -->
+        <form id="forgotForm" class="auth-form hidden" novalidate>
+          <div class="form-group">
+            <label for="forgotEmail">Account Email</label>
+            <input type="email" id="forgotEmail" required placeholder="you@company.com" autocomplete="email" />
+          </div>
+          <div class="form-group">
+            <label for="forgotNewPassword">New Password</label>
+            <div class="password-wrap">
+              <input type="password" id="forgotNewPassword" required placeholder="At least 6 characters" autocomplete="new-password" />
+              <button type="button" class="password-toggle" data-toggle-pw="forgotNewPassword" aria-label="Show password">Show</button>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="forgotConfirmPassword">Confirm New Password</label>
+            <div class="password-wrap">
+              <input type="password" id="forgotConfirmPassword" required placeholder="Re-enter new password" autocomplete="new-password" />
+              <button type="button" class="password-toggle" data-toggle-pw="forgotConfirmPassword" aria-label="Show password">Show</button>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary auth-submit">Reset Password</button>
+          <p class="auth-switch"><button type="button" class="link-btn" data-auth-tab="login">← Back to Log In</button></p>
         </form>
 
         <!-- Sign Up Form -->
