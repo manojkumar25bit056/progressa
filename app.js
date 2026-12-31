@@ -1040,6 +1040,24 @@
                   <div class="progress-fill ${progressColor(pct)}" style="width:${pct}%"></div>
                 </div>
               </div>
+              <div style="border-top:1px solid var(--border);padding-top:10px;display:flex;flex-direction:column;gap:8px">
+                <strong style="font-size:0.8rem;color:var(--text-muted)">Responsibilities &amp; Deadlines</strong>
+                ${assigned.length ? assigned.map((t) => `
+                  <div style="padding:8px 10px;border-radius:var(--radius-sm);background:var(--surface-alt);display:flex;flex-direction:column;gap:4px;font-size:0.8rem">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+                      <strong style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(t.title)}</strong>
+                      <select data-team-task-status="${t.id}" aria-label="Update task status" style="padding:3px 6px;border-radius:6px;border:1px solid var(--border);background:var(--surface);font-size:0.74rem">
+                        <option value="not-started" ${getTaskStatus(t) === 'not-started' ? 'selected' : ''}>Not Started</option>
+                        <option value="in-progress" ${getTaskStatus(t) === 'in-progress' ? 'selected' : ''}>In Progress</option>
+                        <option value="on-hold" ${getTaskStatus(t) === 'on-hold' ? 'selected' : ''}>On Hold</option>
+                        <option value="completed" ${getTaskStatus(t) === 'completed' ? 'selected' : ''}>Completed</option>
+                      </select>
+                    </div>
+                    ${t.description ? `<span style="color:var(--text-muted);font-size:0.76rem">${escapeHtml(t.description)}</span>` : ''}
+                    <span style="color:var(--text-subtle);font-size:0.73rem">Deadline: ${escapeHtml(t.due || 'Not set')} · ${escapeHtml(t.priority)} Priority</span>
+                  </div>
+                `).join('') : '<span style="font-size:0.78rem;color:var(--text-subtle)">No tasks assigned yet. Assign tasks from the Tasks page.</span>'}
+              </div>
             </article>
           `;
         }).join('')}
@@ -1571,6 +1589,20 @@
         if (t.assignee) pushNotification(`Task assigned: "${t.title}" → ${t.assignee}.`, 'assignment');
         saveState();
         showToast(t.assignee ? `Assigned to ${t.assignee}` : 'Task unassigned');
+        render();
+      }
+      return;
+    }
+    const teamStatusSelect = e.target.closest('[data-team-task-status]');
+    if (teamStatusSelect) {
+      const t = state.tasks.find((item) => item.id === teamStatusSelect.dataset.teamTaskStatus);
+      if (t) {
+        t.status = teamStatusSelect.value;
+        t.done = t.status === 'completed';
+        if (t.goalId) recalculateGoalProgress(t.goalId);
+        addActivity(`Updated task "${t.title}" status to ${statusLabel(t.status).text}`, t.done ? 'success' : 'primary');
+        saveState();
+        showToast(`${t.title}: ${statusLabel(t.status).text}`);
         render();
       }
       return;
