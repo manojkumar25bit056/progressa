@@ -727,14 +727,42 @@
   function renderAnalytics() {
     const heatLevels = [1, 2, 3, 2, 4, 3, 2, 0, 1, 3, 4, 4, 2, 3, 2, 3, 4, 3, 2, 1, 0, 2, 3, 4, 4, 3, 4, 3];
     const cats = ['Product', 'Engineering', 'Design', 'Growth', 'Personal'];
+    const total = state.goals.length;
+    const completed = state.goals.filter((g) => getGoalStatus(g) === 'completed').length;
+    const inProgress = state.goals.filter((g) => getGoalStatus(g) === 'in-progress').length;
+    const avgPct = total ? Math.round(state.goals.reduce((s, g) => s + g.progress, 0) / total) : 0;
+    const completionRate = total ? Math.round((completed / total) * 100) : 0;
 
     return `
       <div class="page-header">
         <div>
-          <h1>Analytics</h1>
-          <p>Measure completion velocity, consistency, and category performance.</p>
+          <h1>Reports</h1>
+          <p>Measure initiative performance, completion velocity, and category statistics.</p>
         </div>
       </div>
+
+      <section class="kpi-grid" aria-label="Report Statistics">
+        <article class="kpi-card">
+          <div class="kpi-top"><span class="kpi-label">Total Initiatives</span></div>
+          <div class="kpi-value">${total}</div>
+          <div class="kpi-foot"><span>${inProgress} currently active</span></div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-top"><span class="kpi-label">Avg. Progress</span></div>
+          <div class="kpi-value">${avgPct}%</div>
+          <div class="kpi-foot"><span class="trend up">+8.4%</span><span>vs last month</span></div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-top"><span class="kpi-label">Completed</span></div>
+          <div class="kpi-value">${completed}</div>
+          <div class="kpi-foot"><span>${completionRate}% completion rate</span></div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-top"><span class="kpi-label">Tasks Done</span></div>
+          <div class="kpi-value">${state.tasks.filter((t) => t.done).length}/${state.tasks.length}</div>
+          <div class="kpi-foot"><span class="trend up">${state.streak}d</span><span>consistency streak</span></div>
+        </article>
+      </section>
 
       <div class="dashboard-grid">
         <div class="card">
