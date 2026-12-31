@@ -32,26 +32,26 @@
 ## 5. Technical Flow
 ```mermaid
 flowchart TD
-    A[User Opens Progessa] --> B{Active Session?}
-    B -- No --> C[Login / Sign Up / Forgot Password]
-    C -->|Authenticated| D[Check Approaching Deadlines]
-    B -- Yes --> D
-    D --> E[Load State from localStorage]
-    E --> F[Apply Theme & RBAC Permissions]
-    F --> G[Render App Shell & Active View]
-    G --> H[User Action: Create/Edit/Assign/Comment/Attach]
-    H --> I[Auto-Recalculate Initiative Progress]
-    I --> J[Log Activity & Push Notifications]
-    J --> K[Persist State to localStorage & Re-render UI]
+    A["User Opens Progessa"] --> B{"Active Session?"}
+    B -->|"No"| C["Login, Sign Up, Forgot Password"]
+    C -->|"Authenticated"| D["Check Approaching Deadlines"]
+    B -->|"Yes"| D
+    D --> E["Load State from localStorage"]
+    E --> F["Apply Theme and RBAC Permissions"]
+    F --> G["Render App Shell and Active View"]
+    G --> H["User Action - Create, Edit, Assign, Comment, Attach"]
+    H --> I["Auto-Recalculate Initiative Progress"]
+    I --> J["Log Activity and Push Notifications"]
+    J --> K["Persist State to localStorage and Re-render UI"]
 ```
 
 ### Build & Release Pipeline (Android APK)
 ```mermaid
 flowchart LR
-    A[Push to main] --> B[GitHub Actions Runner]
-    B --> C[Setup Temurin JDK 17]
-    C --> D[Install Android SDK 34 & Gradle 8.7]
-    D --> E[Wrap index.html, styles.css, app.js in WebView]
-    E --> F[Build Progessa.apk]
-    F --> G[Publish to GitHub Releases]
+    A["Push to main"] --> B["GitHub Actions Runner"]
+    B --> C["Setup Temurin JDK 17"]
+    C --> D["Install Android SDK 34 and Gradle 8.7"]
+    D --> E["Wrap Web Assets in WebView"]
+    E --> F["Build Progessa.apk"]
+    F --> G["Publish to GitHub Releases"]
 ```
