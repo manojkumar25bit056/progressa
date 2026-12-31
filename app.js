@@ -296,65 +296,66 @@
   }
 
   function renderDashboard() {
-    const totalGoals = state.goals.length;
-    const avgCompletion = totalGoals ? Math.round(state.goals.reduce((s, g) => s + g.progress, 0) / totalGoals) : 0;
-    const activeGoals = state.goals.filter((g) => g.progress < 100);
-    const doneTasks = state.tasks.filter((t) => t.done).length;
+    const totalInitiatives = state.goals.length;
+    const activeProjects = state.goals.filter((g) => g.progress < 100);
+    const completedTasks = state.tasks.filter((t) => t.done).length;
+    const pendingTasks = state.tasks.filter((t) => !t.done).length;
     const q = state.search.trim().toLowerCase();
-    const visibleGoals = activeGoals.filter((g) => !q || g.title.toLowerCase().includes(q) || g.category.toLowerCase().includes(q)).slice(0, 4);
+    const visibleGoals = activeProjects.filter((g) => !q || g.title.toLowerCase().includes(q) || g.category.toLowerCase().includes(q)).slice(0, 4);
+    const avgCompletion = totalInitiatives ? Math.round(state.goals.reduce((s, g) => s + g.progress, 0) / totalInitiatives) : 0;
 
     return `
       <div class="page-header">
         <div>
           <h1>Welcome back, ${escapeHtml(state.profile.name.split(' ')[0])}</h1>
-          <p>Here is an overview of your progress, focus time, and upcoming milestones.</p>
+          <p>Here is an overview of your initiatives, active projects, and task progress.</p>
         </div>
-        <button class="btn btn-secondary" data-nav="goals">View All Goals</button>
+        <button class="btn btn-secondary" data-nav="goals">View All Initiatives</button>
       </div>
 
       <section class="kpi-grid" aria-label="Key Performance Indicators">
         <article class="kpi-card">
           <div class="kpi-top">
-            <span class="kpi-label">Active Goals</span>
+            <span class="kpi-label">Total Initiatives</span>
             <span class="kpi-icon primary">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg>
             </span>
           </div>
-          <div class="kpi-value">${activeGoals.length}</div>
-          <div class="kpi-foot"><span class="trend up">+2</span><span>from last week</span></div>
+          <div class="kpi-value">${totalInitiatives}</div>
+          <div class="kpi-foot"><span class="trend up">${avgCompletion}% avg</span><span>overall completion</span></div>
         </article>
 
         <article class="kpi-card">
           <div class="kpi-top">
-            <span class="kpi-label">Avg. Completion</span>
-            <span class="kpi-icon success">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 5 5L20 7"/></svg>
-            </span>
-          </div>
-          <div class="kpi-value">${avgCompletion}%</div>
-          <div class="kpi-foot"><span class="trend up">+8.4%</span><span>vs previous period</span></div>
-        </article>
-
-        <article class="kpi-card">
-          <div class="kpi-top">
-            <span class="kpi-label">Focus Hours</span>
+            <span class="kpi-label">Active Projects</span>
             <span class="kpi-icon info">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
             </span>
           </div>
-          <div class="kpi-value">${state.focusHours}h</div>
-          <div class="kpi-foot"><span class="trend up">+12%</span><span>target ${state.profile.weeklyTarget}h</span></div>
+          <div class="kpi-value">${activeProjects.length}</div>
+          <div class="kpi-foot"><span class="trend up">+2</span><span>in progress now</span></div>
         </article>
 
         <article class="kpi-card">
           <div class="kpi-top">
-            <span class="kpi-label">Tasks Completed</span>
-            <span class="kpi-icon warning">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+            <span class="kpi-label">Completed Tasks</span>
+            <span class="kpi-icon success">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
             </span>
           </div>
-          <div class="kpi-value">${doneTasks}/${state.tasks.length}</div>
+          <div class="kpi-value">${completedTasks}</div>
           <div class="kpi-foot"><span class="trend up">${state.streak}d</span><span>active streak</span></div>
+        </article>
+
+        <article class="kpi-card">
+          <div class="kpi-top">
+            <span class="kpi-label">Pending Tasks</span>
+            <span class="kpi-icon warning">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            </span>
+          </div>
+          <div class="kpi-value">${pendingTasks}</div>
+          <div class="kpi-foot"><span class="trend ${pendingTasks > 0 ? 'down' : 'up'}">${pendingTasks === 0 ? 'All clear' : 'Action needed'}</span><span>to complete</span></div>
         </article>
       </section>
 
