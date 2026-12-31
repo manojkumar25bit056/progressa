@@ -1163,6 +1163,73 @@
     `;
   }
 
+  function getPriorityQuadrant(g) {
+    const highImp = g.priority === 'High' || g.priority === 'Medium';
+    const soon = g.due && (new Date(g.due) - new Date('2027-01-01')) <= 20 * 24 * 60 * 60 * 1000;
+    const isUrgent = g.urgency ? g.urgency === 'urgent' : (g.priority === 'High' || soon);
+    const isImportant = g.importance ? g.importance === 'important' : highImp;
+    if (isUrgent && isImportant) return 'do-first';
+    if (!isUrgent && isImportant) return 'schedule';
+    if (isUrgent && !isImportant) return 'delegate';
+    return 'backlog';
+  }
+
+  function renderPriority() {
+    const quadrants = [
+      { id: 'do-first', title: 'Urgent & Important', subtitle: 'Do First — Critical focus', cls: 'badge-danger' },
+      { id: 'schedule', title: 'Important, Not Urgent', subtitle: 'Schedule — Strategic growth', cls: 'badge-primary' },
+      { id: 'delegate', title: 'Urgent, Not Important', subtitle: 'Delegate — Quick coordination', cls: 'badge-warning' },
+      { id: 'backlog', title: 'Low Urgency & Importance', subtitle: 'Backlog — Plan for later', cls: 'badge-neutral' }
+    ];
+
+    return `
+      <div class="page-header">
+        <div>
+          <h1>Priority Management</h1>
+          <p>Organize initiatives by urgency and importance using the Eisenhower Matrix.</p>
+        </div>
+        <button class="btn btn-primary" id="goalsPageAddBtn">+ New Initiative</button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px">
+        ${quadrants.map((q) => {
+          const items = state.goals.filter((g) => getPriorityQuadrant(g) === q.id);
+          return `
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h2 class="card-title">${q.title}</h2>
+                  <p class="card-subtitle">${q.subtitle}</p>
+                </div>
+                <span class="badge ${q.cls}">${items.length}</span>
+              </div>
+              <div class="goal-list">
+                ${items.length ? items.map((g) => `
+                  <div class="goal-row" style="padding:12px">
+                    <div class="goal-row-top">
+                      <span class="goal-row-title" style="cursor:pointer;font-size:0.9rem" data-view="${g.id}">${escapeHtml(g.title)}</span>
+                      <strong style="font-size:0.84rem">${g.progress}%</strong>
+                    </div>
+                    <div class="progress-track">
+                      <div class="progress-fill ${progressColor(g.progress)}" style="width:${g.progress}%"></div>
+                    </div>
+                    <div class="goal-row-meta">
+                      <span>Due ${escapeHtml(g.due)}</span>
+                      <select data-change-priority="${g.id}" aria-label="Change priority" style="margin-left:auto;padding:4px 8px;border-radius:6px;border:1px solid var(--border);background:var(--surface);font-size:0.75rem">
+                        <option value="High" ${g.priority === 'High' ? 'selected' : ''}>High</option>
+                        <option value="Medium" ${g.priority === 'Medium' ? 'selected' : ''}>Medium</option>
+                        <option value="Low" ${g.priority === 'Low' ? 'selected' : ''}>Low</option>
+                      </select>
+                    </div>
+                  </div>
+                `).join('') : '<div style="font-size:0.82rem;color:var(--text-subtle);padding:8px 0">No initiatives in this quadrant.</div>'}
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+  }
+
   function renderCalendar() {
     const year = state.calYear ?? 2027;
     const month = state.calMonth ?? 0;
@@ -1301,6 +1368,7 @@
     const main = document.getElementById('mainContent');
     if (state.route === 'goals') main.innerHTML = renderGoals();
     else if (state.route === 'tracking') main.innerHTML = renderTracking();
+    else if (state.route === 'priority') main.innerHTML = renderPriority();
     else if (state.route === 'tasks') main.innerHTML = renderTasks();
     else if (state.route === 'calendar') main.innerHTML = renderCalendar();
     else if (state.route === 'team') main.innerHTML = renderTeam();
@@ -1619,6 +1687,18 @@
         if (t.assignee) pushNotification(`Task assigned: "${t.title}" → ${t.assignee}.`, 'assignment');
         saveState();
         showToast(t.assignee ? `Assigned to ${t.assignee}` : 'Task unassigned');
+        render();
+      }
+      return;
+    }
+    const prioritySelect = e.target.closest('[data-change-priority]');
+    if (prioritySelect) {
+      const g = state.goals.find((item) => item.id === prioritySelect.dataset.changePriority);
+      if (g) {
+        g.priority = prioritySelect.value;
+        addActivity(`Changed priority of "${g.title}" to ${g.priority}`);
+        saveState();
+        showToast(`${g.title}: ${g.priority} Priority`);
         render();
       }
       return;
