@@ -29,6 +29,8 @@ jobs:
 
       - name: Set up Android SDK Command-Line Tools
         uses: android-actions/setup-android@v3
+        with:
+          packages: ''
 
       - name: Install Android Build Tools & Platform
         run: |
