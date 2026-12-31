@@ -545,6 +545,15 @@
     `;
   }
 
+  function getTeamMembers() {
+    return [
+      { name: state.profile.name, role: state.profile.role || 'Product Lead', status: 'Online' },
+      { name: 'Priya Nair', role: 'Engineering Manager', status: 'Online' },
+      { name: 'Marcus Chen', role: 'Senior Designer', status: 'In Focus' },
+      { name: 'Elena Gomez', role: 'Growth Lead', status: 'Offline' }
+    ];
+  }
+
   function getTaskStatus(task) {
     if (task.status) return task.status;
     return task.done ? 'completed' : 'not-started';
@@ -587,6 +596,10 @@
           </div>
           <div class="task-add-bar">
             <input type="text" id="newTaskDescription" placeholder="Description (optional)..." aria-label="Task description" />
+            <select id="newTaskAssignee" aria-label="Assign to team member">
+              <option value="">Unassigned</option>
+              ${getTeamMembers().map((m) => `<option value="${escapeHtml(m.name)}">${escapeHtml(m.name)}</option>`).join('')}
+            </select>
             <button type="submit" class="btn btn-primary">Add Task</button>
           </div>
         </form>
@@ -614,6 +627,10 @@
                 ${t.description ? `<div style="font-size:0.82rem;color:var(--text-muted);margin-top:2px">${escapeHtml(t.description)}</div>` : ''}
                 ${t.due ? `<div style="font-size:0.76rem;color:var(--text-subtle);margin-top:4px">Deadline: ${escapeHtml(t.due)}</div>` : ''}
               </div>
+              <select data-assign-task="${t.id}" aria-label="Assign task" style="padding:5px 8px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface);font-size:0.78rem">
+                <option value="">Unassigned</option>
+                ${getTeamMembers().map((m) => `<option value="${escapeHtml(m.name)}" ${t.assignee === m.name ? 'selected' : ''}>${escapeHtml(m.name)}</option>`).join('')}
+              </select>
               <span class="badge ${st.cls}">${st.text}</span>
               <span class="badge ${priorityBadge(t.priority)}">${escapeHtml(t.priority)}</span>
               <button class="btn btn-secondary btn-sm" data-delete-task="${t.id}" aria-label="Delete task">Delete</button>
@@ -1176,6 +1193,18 @@
       state.goalSort = e.target.value;
       return render();
     }
+    const assignSelect = e.target.closest('[data-assign-task]');
+    if (assignSelect) {
+      const t = state.tasks.find((item) => item.id === assignSelect.dataset.assignTask);
+      if (t) {
+        t.assignee = assignSelect.value;
+        addActivity(t.assignee ? `Assigned "${t.title}" to ${t.assignee}` : `Unassigned "${t.title}"`);
+        saveState();
+        showToast(t.assignee ? `Assigned to ${t.assignee}` : 'Task unassigned');
+        render();
+      }
+      return;
+    }
     const toggleTask = e.target.closest('[data-toggle-task]');
     if (toggleTask) {
       const t = state.tasks.find((item) => item.id === toggleTask.dataset.toggleTask);
@@ -1216,6 +1245,7 @@
         description: document.getElementById('newTaskDescription').value.trim(),
         due: document.getElementById('newTaskDue').value,
         priority: document.getElementById('newTaskPriority').value,
+        assignee: document.getElementById('newTaskAssignee').value,
         status,
         done: status === 'completed'
       });
