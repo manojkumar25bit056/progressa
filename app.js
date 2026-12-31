@@ -1,0 +1,967 @@
+(() => {
+  'use strict';
+
+  const STORAGE_KEY = 'progessa_state_v1';
+
+  const DEFAULT_STATE = {
+    theme: 'light',
+    route: 'dashboard',
+    chartRange: 'week',
+    goalFilter: 'all',
+    taskFilter: 'all',
+    search: '',
+    profile: {
+      name: 'Alex Jordan',
+      role: 'Product Lead',
+      email: 'alex.jordan@progessa.io',
+      weeklyTarget: 32,
+      notifications: true,
+      weeklyDigest: true
+    },
+    streak: 12,
+    focusHours: 28.5,
+    goals: [
+      { id: 'g1', title: 'Launch v2.0 Analytics Dashboard', category: 'Product', priority: 'High', due: '2027-01-18', progress: 80 },
+      { id: 'g2', title: 'Reduce API p95 Latency Under 180ms', category: 'Engineering', priority: 'High', due: '2027-01-12', progress: 65 },
+      { id: 'g3', title: 'Refresh Mobile Design System', category: 'Design', priority: 'Medium', due: '2027-01-25', progress: 45 },
+      { id: 'g4', title: 'Publish Q1 Growth Playbook', category: 'Growth', priority: 'Medium', due: '2027-01-30', progress: 100 },
+      { id: 'g5', title: 'Complete TypeScript Architecture Course', category: 'Personal', priority: 'Low', due: '2027-02-10', progress: 30 },
+      { id: 'g6', title: 'Automate End-to-End CI Pipeline', category: 'Engineering', priority: 'High', due: '2027-01-10', progress: 20 }
+    ],
+    tasks: [
+      { id: 't1', title: 'Finalize KPI card spacing for mobile breakpoints', priority: 'High', done: true },
+      { id: 't2', title: 'Review pull request for chart tooltip accessibility', priority: 'High', done: false },
+      { id: 't3', title: 'Prepare sprint retrospective slides', priority: 'Medium', done: false },
+      { id: 't4', title: 'Audit dark mode contrast ratios on badges', priority: 'Medium', done: true },
+      { id: 't5', title: 'Draft onboarding checklist copy', priority: 'Low', done: false }
+    ],
+    notifications: [
+      { id: 'n1', text: 'Goal "Publish Q1 Growth Playbook" reached 100%!', time: '12m ago', unread: true },
+      { id: 'n2', text: 'You hit a 12-day productivity streak.', time: '2h ago', unread: true },
+      { id: 'n3', text: 'Task "Audit dark mode contrast ratios" marked done.', time: 'Yesterday', unread: false }
+    ],
+    activity: [
+      { text: 'Completed "Publish Q1 Growth Playbook"', time: '12 minutes ago', tone: 'success' },
+      { text: 'Updated "Launch v2.0 Analytics Dashboard" to 80%', time: '1 hour ago', tone: 'primary' },
+      { text: 'Added task "Review pull request for chart tooltip"', time: '3 hours ago', tone: 'primary' },
+      { text: 'Flagged "Automate End-to-End CI Pipeline" as at risk', time: 'Yesterday', tone: 'warning' }
+    ]
+  };
+
+  const CHART_DATA = {
+    week: {
+      labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+      values: [68, 82, 74, 91, 88, 56, 62]
+    },
+    month: {
+      labels: ['W1', 'W2', 'W3', 'W4'],
+      values: [71, 79, 85, 89]
+    },
+    quarter: {
+      labels: ['Oct', 'Nov', 'Dec'],
+      values: [64, 78, 86]
+    }
+  };
+
+  const CATEGORY_COLORS = {
+    Product: '#4f46e5',
+    Engineering: '#0ea5e9',
+    Design: '#8b5cf6',
+    Growth: '#10b981',
+    Personal: '#f59e0b'
+  };
+
+  let state = loadState();
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return structuredClone(DEFAULT_STATE);
+      return { ...structuredClone(DEFAULT_STATE), ...JSON.parse(raw) };
+    } catch {
+      return structuredClone(DEFAULT_STATE);
+    }
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, (ch) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[ch]));
+  }
+
+  function getInitials(name) {
+    return name.trim().split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase() || '').join('') || 'U';
+  }
+
+  function getGoalStatus(goal) {
+    if (goal.progress >= 100) return 'completed';
+    if (goal.progress < 35 && goal.priority === 'High') return 'at-risk';
+    return 'in-progress';
+  }
+
+  function statusLabel(status) {
+    if (status === 'completed') return { text: 'Completed', cls: 'badge-success' };
+    if (status === 'at-risk') return { text: 'At Risk', cls: 'badge-danger' };
+    return { text: 'In Progress', cls: 'badge-primary' };
+  }
+
+  function priorityBadge(priority) {
+    if (priority === 'High') return 'badge-danger';
+    if (priority === 'Medium') return 'badge-warning';
+    return 'badge-neutral';
+  }
+
+  function progressColor(pct) {
+    if (pct >= 100) return 'success';
+    if (pct < 35) return 'danger';
+    if (pct < 60) return 'warning';
+    return '';
+  }
+
+  function showToast(message) {
+    const container = document.getElementById('toastContainer');
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.textContent = message;
+    container.appendChild(el);
+    setTimeout(() => {
+      el.style.opacity = '0';
+      el.style.transition = 'opacity 200ms ease';
+      setTimeout(() => el.remove(), 220);
+    }, 2600);
+  }
+
+  function addActivity(text, tone = 'primary') {
+    state.activity.unshift({ text, time: 'Just now', tone });
+    state.activity = state.activity.slice(0, 8);
+  }
+
+  function applyTheme() {
+    document.documentElement.setAttribute('data-theme', state.theme);
+  }
+
+  function syncShell() {
+    applyTheme();
+    document.querySelectorAll('.nav-item').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.route === state.route);
+    });
+    const activeGoals = state.goals.filter((g) => g.progress < 100).length;
+    const pendingTasks = state.tasks.filter((t) => !t.done).length;
+    document.getElementById('goalsCountBadge').textContent = activeGoals;
+    document.getElementById('tasksCountBadge').textContent = pendingTasks;
+    document.getElementById('sidebarStreak').textContent = `${state.streak}-day streak`;
+    document.getElementById('sidebarUserName').textContent = state.profile.name;
+    document.getElementById('sidebarUserRole').textContent = state.profile.role;
+    document.getElementById('sidebarAvatar').textContent = getInitials(state.profile.name);
+
+    const hasUnread = state.notifications.some((n) => n.unread);
+    document.getElementById('notifDot').classList.toggle('hidden', !hasUnread);
+    document.getElementById('notifList').innerHTML = state.notifications.map((n) => `
+      <div class="notif-item ${n.unread ? 'unread' : ''}">
+        <div>${escapeHtml(n.text)}</div>
+        <span>${escapeHtml(n.time)}</span>
+      </div>
+    `).join('');
+  }
+
+  // ---------- Charts (Crisp Responsive SVG) ----------
+  function renderBarChart(range) {
+    const data = CHART_DATA[range] || CHART_DATA.week;
+    const w = 620, h = 220, padL = 36, padR = 16, padT = 18, padB = 34;
+    const chartW = w - padL - padR;
+    const chartH = h - padT - padB;
+    const slotW = chartW / data.labels.length;
+    const barW = Math.min(44, slotW * 0.56);
+
+    const gridLines = [0, 25, 50, 75, 100].map((v) => {
+      const y = padT + chartH - (v / 100) * chartH;
+      return `
+        <line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="var(--border)" stroke-dasharray="${v === 0 ? '' : '4 4'}" />
+        <text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="var(--text-subtle)">${v}%</text>
+      `;
+    }).join('');
+
+    const bars = data.labels.map((label, i) => {
+      const val = data.values[i];
+      const barH = (val / 100) * chartH;
+      const x = padL + i * slotW + (slotW - barW) / 2;
+      const y = padT + chartH - barH;
+      return `
+        <g>
+          <title>${label}: ${val}%</title>
+          <rect class="bar-rect" x="${x}" y="${y}" width="${barW}" height="${barH}" rx="6" fill="var(--primary)" opacity="${val >= 85 ? 1 : 0.78}" />
+          <text x="${x + barW / 2}" y="${h - 12}" text-anchor="middle" font-size="12" fill="var(--text-muted)">${label}</text>
+        </g>
+      `;
+    }).join('');
+
+    return `
+      <svg class="chart-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="Progress bar chart">
+        ${gridLines}
+        ${bars}
+      </svg>
+    `;
+  }
+
+  function renderDonutChart() {
+    const counts = {};
+    state.goals.forEach((g) => {
+      counts[g.category] = (counts[g.category] || 0) + 1;
+    });
+    const entries = Object.entries(counts);
+    const total = state.goals.length || 1;
+    const radius = 62, circumference = 2 * Math.PI * radius;
+    let offset = 0;
+
+    const segments = entries.map(([cat, count]) => {
+      const frac = count / total;
+      const len = frac * circumference;
+      const color = CATEGORY_COLORS[cat] || '#6366f1';
+      const svgSeg = `<circle cx="80" cy="80" r="${radius}" fill="none" stroke="${color}" stroke-width="20" stroke-dasharray="${len} ${circumference - len}" stroke-dashoffset="${-offset}" transform="rotate(-90 80 80)"/>`;
+      offset += len;
+      return svgSeg;
+    }).join('');
+
+    const legend = entries.map(([cat, count]) => `
+      <div class="legend-item">
+        <span class="legend-dot" style="background:${CATEGORY_COLORS[cat] || '#6366f1'}"></span>
+        <span>${escapeHtml(cat)}</span>
+        <strong>${count}</strong>
+      </div>
+    `).join('');
+
+    return `
+      <div class="donut-layout">
+        <svg width="160" height="160" viewBox="0 0 160 160" role="img" aria-label="Goals by category donut chart">
+          <circle cx="80" cy="80" r="${radius}" fill="none" stroke="var(--surface-alt)" stroke-width="20"/>
+          ${segments}
+          <text x="80" y="76" text-anchor="middle" font-size="24" font-weight="700" fill="var(--text)">${state.goals.length}</text>
+          <text x="80" y="96" text-anchor="middle" font-size="11" fill="var(--text-muted)">Total Goals</text>
+        </svg>
+        <div class="donut-legend">${legend}</div>
+      </div>
+    `;
+  }
+
+  function renderLineChart() {
+    const pts = [48, 56, 54, 68, 72, 70, 81, 86, 84, 92];
+    const w = 620, h = 210, padL = 36, padR = 16, padT = 18, padB = 30;
+    const chartW = w - padL - padR;
+    const chartH = h - padT - padB;
+    const stepX = chartW / (pts.length - 1);
+
+    const coords = pts.map((v, i) => [padL + i * stepX, padT + chartH - (v / 100) * chartH]);
+    const polyline = coords.map((c) => c.join(',')).join(' ');
+    const areaPath = `M ${coords[0][0]},${padT + chartH} L ${polyline.replace(/ /g, ' L ')} L ${coords[coords.length - 1][0]},${padT + chartH} Z`;
+
+    return `
+      <svg class="chart-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="Completion velocity trend chart">
+        <defs>
+          <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="var(--primary)" stop-opacity="0.26"/>
+            <stop offset="100%" stop-color="var(--primary)" stop-opacity="0.0"/>
+          </linearGradient>
+        </defs>
+        ${[0, 50, 100].map((v) => {
+          const y = padT + chartH - (v / 100) * chartH;
+          return `<line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="var(--border)" stroke-dasharray="4 4"/>
+                  <text x="${padL - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="var(--text-subtle)">${v}%</text>`;
+        }).join('')}
+        <path d="${areaPath}" fill="url(#areaGrad)" />
+        <polyline fill="none" stroke="var(--primary)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${polyline}" />
+        ${coords.map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="4" fill="var(--surface)" stroke="var(--primary)" stroke-width="2"><title>Week ${i + 1}: ${pts[i]}%</title></circle>`).join('')}
+      </svg>
+    `;
+  }
+
+  // ---------- Views ----------
+  function getFilteredGoals() {
+    const q = state.search.trim().toLowerCase();
+    return state.goals.filter((g) => {
+      const status = getGoalStatus(g);
+      const matchesFilter = state.goalFilter === 'all' || status === state.goalFilter;
+      const matchesQuery = !q || g.title.toLowerCase().includes(q) || g.category.toLowerCase().includes(q);
+      return matchesFilter && matchesQuery;
+    });
+  }
+
+  function renderDashboard() {
+    const totalGoals = state.goals.length;
+    const avgCompletion = totalGoals ? Math.round(state.goals.reduce((s, g) => s + g.progress, 0) / totalGoals) : 0;
+    const activeGoals = state.goals.filter((g) => g.progress < 100);
+    const doneTasks = state.tasks.filter((t) => t.done).length;
+    const q = state.search.trim().toLowerCase();
+    const visibleGoals = activeGoals.filter((g) => !q || g.title.toLowerCase().includes(q) || g.category.toLowerCase().includes(q)).slice(0, 4);
+
+    return `
+      <div class="page-header">
+        <div>
+          <h1>Welcome back, ${escapeHtml(state.profile.name.split(' ')[0])}</h1>
+          <p>Here is an overview of your progress, focus time, and upcoming milestones.</p>
+        </div>
+        <button class="btn btn-secondary" data-nav="goals">View All Goals</button>
+      </div>
+
+      <section class="kpi-grid" aria-label="Key Performance Indicators">
+        <article class="kpi-card">
+          <div class="kpi-top">
+            <span class="kpi-label">Active Goals</span>
+            <span class="kpi-icon primary">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg>
+            </span>
+          </div>
+          <div class="kpi-value">${activeGoals.length}</div>
+          <div class="kpi-foot"><span class="trend up">+2</span><span>from last week</span></div>
+        </article>
+
+        <article class="kpi-card">
+          <div class="kpi-top">
+            <span class="kpi-label">Avg. Completion</span>
+            <span class="kpi-icon success">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m5 12 5 5L20 7"/></svg>
+            </span>
+          </div>
+          <div class="kpi-value">${avgCompletion}%</div>
+          <div class="kpi-foot"><span class="trend up">+8.4%</span><span>vs previous period</span></div>
+        </article>
+
+        <article class="kpi-card">
+          <div class="kpi-top">
+            <span class="kpi-label">Focus Hours</span>
+            <span class="kpi-icon info">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            </span>
+          </div>
+          <div class="kpi-value">${state.focusHours}h</div>
+          <div class="kpi-foot"><span class="trend up">+12%</span><span>target ${state.profile.weeklyTarget}h</span></div>
+        </article>
+
+        <article class="kpi-card">
+          <div class="kpi-top">
+            <span class="kpi-label">Tasks Completed</span>
+            <span class="kpi-icon warning">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+            </span>
+          </div>
+          <div class="kpi-value">${doneTasks}/${state.tasks.length}</div>
+          <div class="kpi-foot"><span class="trend up">${state.streak}d</span><span>active streak</span></div>
+        </article>
+      </section>
+
+      <section class="dashboard-grid">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Progress Overview</h2>
+              <p class="card-subtitle">Daily completion score across active goals</p>
+            </div>
+            <div class="segmented" role="tablist" aria-label="Chart timeframe">
+              ${['week', 'month', 'quarter'].map((r) => `
+                <button class="${state.chartRange === r ? 'active' : ''}" data-range="${r}">${r[0].toUpperCase() + r.slice(1)}</button>
+              `).join('')}
+            </div>
+          </div>
+          <div class="chart-wrap">${renderBarChart(state.chartRange)}</div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Goals by Category</h2>
+              <p class="card-subtitle">Current workload distribution</p>
+            </div>
+          </div>
+          ${renderDonutChart()}
+        </div>
+      </section>
+
+      <section class="dashboard-grid-equal">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Active Goals</h2>
+              <p class="card-subtitle">Click +10% to log quick progress</p>
+            </div>
+            <button class="link-btn" data-nav="goals">See all →</button>
+          </div>
+          <div class="goal-list">
+            ${visibleGoals.length ? visibleGoals.map((g) => {
+              const st = statusLabel(getGoalStatus(g));
+              return `
+                <div class="goal-row">
+                  <div class="goal-row-top">
+                    <span class="goal-row-title">${escapeHtml(g.title)}</span>
+                    <span class="badge ${st.cls}">${st.text}</span>
+                  </div>
+                  <div class="progress-track">
+                    <div class="progress-fill ${progressColor(g.progress)}" style="width:${g.progress}%"></div>
+                  </div>
+                  <div class="goal-row-meta">
+                    <span class="badge badge-neutral">${escapeHtml(g.category)}</span>
+                    <span>Due ${escapeHtml(g.due)}</span>
+                    <span style="margin-left:auto;font-weight:600;color:var(--text)">${g.progress}%</span>
+                    <button class="btn btn-secondary btn-sm" data-inc="${g.id}">+10%</button>
+                  </div>
+                </div>
+              `;
+            }).join('') : '<div class="empty-state">No active goals match your search.</div>'}
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Recent Activity</h2>
+              <p class="card-subtitle">Latest updates across your workspace</p>
+            </div>
+          </div>
+          <div class="activity-list">
+            ${state.activity.slice(0, 6).map((a) => `
+              <div class="activity-item">
+                <span class="activity-dot ${a.tone}"></span>
+                <div class="activity-body">
+                  ${escapeHtml(a.text)}
+                  <span>${escapeHtml(a.time)}</span>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      </section>
+    `;
+  }
+
+  function renderGoals() {
+    const goals = getFilteredGoals();
+    const filters = [
+      { id: 'all', label: 'All' },
+      { id: 'in-progress', label: 'In Progress' },
+      { id: 'completed', label: 'Completed' },
+      { id: 'at-risk', label: 'At Risk' }
+    ];
+
+    return `
+      <div class="page-header">
+        <div>
+          <h1>Goals</h1>
+          <p>Track milestones, update progress, and stay ahead of deadlines.</p>
+        </div>
+        <button class="btn btn-primary" id="goalsPageAddBtn">+ New Goal</button>
+      </div>
+
+      <div class="filter-bar">
+        <div class="chip-group">
+          ${filters.map((f) => `
+            <button class="chip ${state.goalFilter === f.id ? 'active' : ''}" data-goal-filter="${f.id}">${f.label}</button>
+          `).join('')}
+        </div>
+        <span style="font-size:0.84rem;color:var(--text-muted)">${goals.length} goal${goals.length === 1 ? '' : 's'} shown</span>
+      </div>
+
+      ${goals.length ? `
+        <div class="goals-grid">
+          ${goals.map((g) => {
+            const st = statusLabel(getGoalStatus(g));
+            return `
+              <article class="goal-card">
+                <div class="goal-row-top">
+                  <span class="badge ${priorityBadge(g.priority)}">${escapeHtml(g.priority)}</span>
+                  <span class="badge ${st.cls}">${st.text}</span>
+                </div>
+                <div>
+                  <h3 style="margin:0 0 4px;font-size:1.02rem">${escapeHtml(g.title)}</h3>
+                  <span style="font-size:0.8rem;color:var(--text-muted)">${escapeHtml(g.category)} · Due ${escapeHtml(g.due)}</span>
+                </div>
+                <div>
+                  <div style="display:flex;justify-content:space-between;font-size:0.8rem;margin-bottom:6px">
+                    <span style="color:var(--text-muted)">Progress</span>
+                    <strong>${g.progress}%</strong>
+                  </div>
+                  <div class="progress-track">
+                    <div class="progress-fill ${progressColor(g.progress)}" style="width:${g.progress}%"></div>
+                  </div>
+                </div>
+                <div class="goal-card-actions">
+                  ${g.progress < 100 ? `<button class="btn btn-primary btn-sm" data-inc="${g.id}">+10%</button>` : `<span class="badge badge-success">Done</span>`}
+                  <div class="spacer"></div>
+                  <button class="btn btn-secondary btn-sm" data-edit="${g.id}">Edit</button>
+                  <button class="btn btn-danger btn-sm" data-delete="${g.id}">Delete</button>
+                </div>
+              </article>
+            `;
+          }).join('')}
+        </div>
+      ` : '<div class="empty-state">No goals match your current filter. Try creating a new goal.</div>'}
+    `;
+  }
+
+  function renderTasks() {
+    const q = state.search.trim().toLowerCase();
+    const filtered = state.tasks.filter((t) => {
+      const okStatus = state.taskFilter === 'all' || (state.taskFilter === 'done' ? t.done : !t.done);
+      const okSearch = !q || t.title.toLowerCase().includes(q);
+      return okStatus && okSearch;
+    });
+
+    return `
+      <div class="page-header">
+        <div>
+          <h1>Tasks</h1>
+          <p>Break big goals into focused daily action items.</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <form id="taskAddForm" class="task-add-bar">
+          <input type="text" id="newTaskInput" placeholder="Add a new task..." required />
+          <select id="newTaskPriority" aria-label="Task priority">
+            <option value="High">High</option>
+            <option value="Medium" selected>Medium</option>
+            <option value="Low">Low</option>
+          </select>
+          <button type="submit" class="btn btn-primary">Add Task</button>
+        </form>
+      </div>
+
+      <div class="filter-bar">
+        <div class="chip-group">
+          ${[
+            { id: 'all', label: 'All' },
+            { id: 'open', label: 'To Do' },
+            { id: 'done', label: 'Completed' }
+          ].map((f) => `<button class="chip ${state.taskFilter === f.id ? 'active' : ''}" data-task-filter="${f.id}">${f.label}</button>`).join('')}
+        </div>
+        <span style="font-size:0.84rem;color:var(--text-muted)">${state.tasks.filter((t) => t.done).length} of ${state.tasks.length} completed</span>
+      </div>
+
+      <div class="task-list">
+        ${filtered.length ? filtered.map((t) => `
+          <div class="task-item ${t.done ? 'done' : ''}">
+            <input type="checkbox" data-toggle-task="${t.id}" ${t.done ? 'checked' : ''} aria-label="Mark task complete" />
+            <span class="task-title">${escapeHtml(t.title)}</span>
+            <span class="badge ${priorityBadge(t.priority)}">${escapeHtml(t.priority)}</span>
+            <button class="btn btn-secondary btn-sm" data-delete-task="${t.id}" aria-label="Delete task">Delete</button>
+          </div>
+        `).join('') : '<div class="empty-state">No tasks in this view.</div>'}
+      </div>
+    `;
+  }
+
+  function renderAnalytics() {
+    const heatLevels = [1, 2, 3, 2, 4, 3, 2, 0, 1, 3, 4, 4, 2, 3, 2, 3, 4, 3, 2, 1, 0, 2, 3, 4, 4, 3, 4, 3];
+    const cats = ['Product', 'Engineering', 'Design', 'Growth', 'Personal'];
+
+    return `
+      <div class="page-header">
+        <div>
+          <h1>Analytics</h1>
+          <p>Measure completion velocity, consistency, and category performance.</p>
+        </div>
+      </div>
+
+      <div class="dashboard-grid">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Completion Velocity</h2>
+              <p class="card-subtitle">10-week rolling average progress rate</p>
+            </div>
+            <span class="badge badge-success">+18% QoQ</span>
+          </div>
+          <div class="chart-wrap">${renderLineChart()}</div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Consistency Heatmap</h2>
+              <p class="card-subtitle">Last 28 days of logged activity</p>
+            </div>
+          </div>
+          <div class="heatmap" aria-label="28-day activity heatmap">
+            ${heatLevels.map((lvl, i) => `<div class="heat-cell ${lvl ? 'l' + lvl : ''}" title="Day ${i + 1}: Level ${lvl}"></div>`).join('')}
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">Category Performance</h2>
+            <p class="card-subtitle">Average completion percentage by area</p>
+          </div>
+        </div>
+        <div class="goal-list">
+          ${cats.map((cat) => {
+            const list = state.goals.filter((g) => g.category === cat);
+            const avg = list.length ? Math.round(list.reduce((s, g) => s + g.progress, 0) / list.length) : 0;
+            return `
+              <div style="display:flex;flex-direction:column;gap:6px">
+                <div style="display:flex;justify-content:space-between;font-size:0.88rem">
+                  <strong>${cat}</strong>
+                  <span style="color:var(--text-muted)">${avg}% (${list.length} goal${list.length === 1 ? '' : 's'})</span>
+                </div>
+                <div class="progress-track">
+                  <div class="progress-fill" style="width:${avg}%;background:${CATEGORY_COLORS[cat]}"></div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderSettings() {
+    return `
+      <div class="page-header">
+        <div>
+          <h1>Settings</h1>
+          <p>Manage your profile, appearance, and workspace data.</p>
+        </div>
+      </div>
+
+      <div class="settings-grid">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Profile</h2>
+          </div>
+          <form id="profileForm">
+            <div class="form-group">
+              <label for="profName">Full Name</label>
+              <input type="text" id="profName" value="${escapeHtml(state.profile.name)}" required />
+            </div>
+            <div class="form-group">
+              <label for="profRole">Role</label>
+              <input type="text" id="profRole" value="${escapeHtml(state.profile.role)}" />
+            </div>
+            <div class="form-group">
+              <label for="profEmail">Email</label>
+              <input type="email" id="profEmail" value="${escapeHtml(state.profile.email)}" />
+            </div>
+            <div class="form-group">
+              <label for="profTarget">Weekly Focus Target (hours)</label>
+              <input type="text" id="profTarget" value="${escapeHtml(state.profile.weeklyTarget)}" />
+            </div>
+            <button type="submit" class="btn btn-primary">Save Profile</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Preferences & Data</h2>
+          </div>
+          <div class="switch-row">
+            <div>
+              <strong>Dark Mode</strong>
+              <span>Switch between light and dark surfaces</span>
+            </div>
+            <button class="btn btn-secondary btn-sm" id="settingsThemeBtn">${state.theme === 'dark' ? 'Use Light' : 'Use Dark'}</button>
+          </div>
+          <div class="switch-row">
+            <div>
+              <strong>Export Workspace Data</strong>
+              <span>Download goals and tasks as JSON</span>
+            </div>
+            <button class="btn btn-secondary btn-sm" id="exportDataBtn">Export JSON</button>
+          </div>
+          <div class="switch-row">
+            <div>
+              <strong>Reset Demo Data</strong>
+              <span>Restore default Progessa sample data</span>
+            </div>
+            <button class="btn btn-danger btn-sm" id="resetDataBtn">Reset</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function render() {
+    syncShell();
+    const main = document.getElementById('mainContent');
+    if (state.route === 'goals') main.innerHTML = renderGoals();
+    else if (state.route === 'tasks') main.innerHTML = renderTasks();
+    else if (state.route === 'analytics') main.innerHTML = renderAnalytics();
+    else if (state.route === 'settings') main.innerHTML = renderSettings();
+    else main.innerHTML = renderDashboard();
+  }
+
+  // ---------- Goal Modal ----------
+  const modalBackdrop = document.getElementById('goalModalBackdrop');
+  const goalForm = document.getElementById('goalForm');
+  const goalProgressInput = document.getElementById('goalProgress');
+  const goalProgressValue = document.getElementById('goalProgressValue');
+
+  function openGoalModal(goal = null) {
+    document.getElementById('goalModalTitle').textContent = goal ? 'Edit Goal' : 'Create New Goal';
+    document.getElementById('goalId').value = goal?.id || '';
+    document.getElementById('goalTitle').value = goal?.title || '';
+    document.getElementById('goalCategory').value = goal?.category || 'Product';
+    document.getElementById('goalPriority').value = goal?.priority || 'Medium';
+    document.getElementById('goalDue').value = goal?.due || '2027-01-31';
+    const pct = goal?.progress ?? 0;
+    goalProgressInput.value = pct;
+    goalProgressValue.textContent = pct;
+    modalBackdrop.classList.remove('hidden');
+    document.getElementById('goalTitle').focus();
+  }
+
+  function closeGoalModal() {
+    modalBackdrop.classList.add('hidden');
+  }
+
+  goalProgressInput.addEventListener('input', () => {
+    goalProgressValue.textContent = goalProgressInput.value;
+  });
+
+  goalForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const id = document.getElementById('goalId').value;
+    const payload = {
+      title: document.getElementById('goalTitle').value.trim(),
+      category: document.getElementById('goalCategory').value,
+      priority: document.getElementById('goalPriority').value,
+      due: document.getElementById('goalDue').value,
+      progress: Number(goalProgressInput.value)
+    };
+    if (!payload.title) return;
+
+    if (id) {
+      const idx = state.goals.findIndex((g) => g.id === id);
+      if (idx !== -1) state.goals[idx] = { ...state.goals[idx], ...payload };
+      addActivity(`Updated "${payload.title}" to ${payload.progress}%`);
+      showToast('Goal updated');
+    } else {
+      state.goals.unshift({ id: 'g' + Date.now(), ...payload });
+      addActivity(`Created new goal "${payload.title}"`);
+      showToast('Goal created');
+    }
+    saveState();
+    closeGoalModal();
+    render();
+  });
+
+  // ---------- Navigation & Global Events ----------
+  const sidebar = document.getElementById('sidebar');
+  const sidebarBackdrop = document.getElementById('sidebarBackdrop');
+
+  function toggleSidebar(open) {
+    sidebar.classList.toggle('open', open);
+    sidebarBackdrop.classList.toggle('open', open);
+  }
+
+  function navigate(route) {
+    state.route = route;
+    saveState();
+    toggleSidebar(false);
+    render();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  document.querySelectorAll('[data-route]').forEach((el) => {
+    el.addEventListener('click', (e) => {
+      e.preventDefault();
+      navigate(el.dataset.route);
+    });
+  });
+
+  document.getElementById('openSidebarBtn').addEventListener('click', () => toggleSidebar(true));
+  document.getElementById('closeSidebarBtn').addEventListener('click', () => toggleSidebar(false));
+  sidebarBackdrop.addEventListener('click', () => toggleSidebar(false));
+
+  document.getElementById('quickAddGoalBtn').addEventListener('click', () => openGoalModal());
+  document.getElementById('closeGoalModalBtn').addEventListener('click', closeGoalModal);
+  document.getElementById('cancelGoalBtn').addEventListener('click', closeGoalModal);
+  modalBackdrop.addEventListener('click', (e) => {
+    if (e.target === modalBackdrop) closeGoalModal();
+  });
+
+  document.getElementById('themeToggleBtn').addEventListener('click', () => {
+    state.theme = state.theme === 'dark' ? 'light' : 'dark';
+    saveState();
+    applyTheme();
+    if (state.route === 'settings') render();
+  });
+
+  document.getElementById('globalSearch').addEventListener('input', (e) => {
+    state.search = e.target.value;
+    render();
+  });
+
+  // Notifications popover
+  const notifPopover = document.getElementById('notifPopover');
+  document.getElementById('notifBtn').addEventListener('click', (e) => {
+    e.stopPropagation();
+    notifPopover.classList.toggle('hidden');
+  });
+  document.getElementById('markAllReadBtn').addEventListener('click', () => {
+    state.notifications.forEach((n) => { n.unread = false; });
+    saveState();
+    syncShell();
+    showToast('All notifications marked read');
+  });
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.notification-wrap')) notifPopover.classList.add('hidden');
+  });
+
+  // Delegated clicks & forms inside #mainContent
+  const main = document.getElementById('mainContent');
+
+  main.addEventListener('click', (e) => {
+    const navBtn = e.target.closest('[data-nav]');
+    if (navBtn) return navigate(navBtn.dataset.nav);
+
+    const rangeBtn = e.target.closest('[data-range]');
+    if (rangeBtn) {
+      state.chartRange = rangeBtn.dataset.range;
+      saveState();
+      return render();
+    }
+
+    const goalFilter = e.target.closest('[data-goal-filter]');
+    if (goalFilter) {
+      state.goalFilter = goalFilter.dataset.goalFilter;
+      return render();
+    }
+
+    const taskFilter = e.target.closest('[data-task-filter]');
+    if (taskFilter) {
+      state.taskFilter = taskFilter.dataset.taskFilter;
+      return render();
+    }
+
+    if (e.target.closest('#goalsPageAddBtn')) return openGoalModal();
+
+    const incBtn = e.target.closest('[data-inc]');
+    if (incBtn) {
+      const g = state.goals.find((item) => item.id === incBtn.dataset.inc);
+      if (g && g.progress < 100) {
+        g.progress = Math.min(100, g.progress + 10);
+        addActivity(
+          g.progress === 100 ? `Completed "${g.title}"` : `Updated "${g.title}" to ${g.progress}%`,
+          g.progress === 100 ? 'success' : 'primary'
+        );
+        saveState();
+        showToast(g.progress === 100 ? 'Goal completed!' : `${g.title}: ${g.progress}%`);
+        render();
+      }
+      return;
+    }
+
+    const editBtn = e.target.closest('[data-edit]');
+    if (editBtn) {
+      const g = state.goals.find((item) => item.id === editBtn.dataset.edit);
+      if (g) openGoalModal(g);
+      return;
+    }
+
+    const delBtn = e.target.closest('[data-delete]');
+    if (delBtn) {
+      const idx = state.goals.findIndex((item) => item.id === delBtn.dataset.delete);
+      if (idx !== -1) {
+        const [removed] = state.goals.splice(idx, 1);
+        addActivity(`Deleted goal "${removed.title}"`, 'warning');
+        saveState();
+        showToast('Goal deleted');
+        render();
+      }
+      return;
+    }
+
+    const delTaskBtn = e.target.closest('[data-delete-task]');
+    if (delTaskBtn) {
+      state.tasks = state.tasks.filter((t) => t.id !== delTaskBtn.dataset.deleteTask);
+      saveState();
+      showToast('Task removed');
+      return render();
+    }
+
+    if (e.target.closest('#settingsThemeBtn')) {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      saveState();
+      return render();
+    }
+
+    if (e.target.closest('#exportDataBtn')) {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'progessa-data.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Exported progessa-data.json');
+      return;
+    }
+
+    if (e.target.closest('#resetDataBtn')) {
+      localStorage.removeItem(STORAGE_KEY);
+      state = structuredClone(DEFAULT_STATE);
+      showToast('Demo data restored');
+      render();
+    }
+  });
+
+  main.addEventListener('change', (e) => {
+    const toggleTask = e.target.closest('[data-toggle-task]');
+    if (toggleTask) {
+      const t = state.tasks.find((item) => item.id === toggleTask.dataset.toggleTask);
+      if (t) {
+        t.done = !t.done;
+        if (t.done) addActivity(`Completed task "${t.title}"`, 'success');
+        saveState();
+        render();
+      }
+    }
+  });
+
+  main.addEventListener('submit', (e) => {
+    if (e.target.id === 'taskAddForm') {
+      e.preventDefault();
+      const input = document.getElementById('newTaskInput');
+      const title = input.value.trim();
+      if (!title) return;
+      state.tasks.unshift({
+        id: 't' + Date.now(),
+        title,
+        priority: document.getElementById('newTaskPriority').value,
+        done: false
+      });
+      addActivity(`Added task "${title}"`);
+      saveState();
+      showToast('Task added');
+      render();
+    }
+
+    if (e.target.id === 'profileForm') {
+      e.preventDefault();
+      state.profile.name = document.getElementById('profName').value.trim() || state.profile.name;
+      state.profile.role = document.getElementById('profRole').value.trim();
+      state.profile.email = document.getElementById('profEmail').value.trim();
+      state.profile.weeklyTarget = Number(document.getElementById('profTarget').value) || 32;
+      saveState();
+      showToast('Profile saved');
+      render();
+    }
+  });
+
+  // Escape key closes modal
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeGoalModal();
+      notifPopover.classList.add('hidden');
+    }
+  });
+
+  // Initial render
+  render();
+})();
